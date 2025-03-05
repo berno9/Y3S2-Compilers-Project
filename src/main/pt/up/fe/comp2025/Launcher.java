@@ -30,11 +30,16 @@ public class Launcher {
         // Parsing stage
         JmmParserImpl parser = new JmmParserImpl();
         JmmParserResult parserResult = parser.parse(code, config);
+        if (!parserResult.getReports().isEmpty()) {
+            System.err.println("Parsing Errors:");
+            parserResult.getReports().forEach(System.err::println);
+            throw new RuntimeException("Parsing failed due to syntax errors.");
+        }
         TestUtils.noErrors(parserResult.getReports());
 
         // Print AST
-        //System.out.println("AST:");
-        //System.out.println(parserResult.getRootNode().toTree());
+        /*System.out.println("AST:");
+        System.out.println(parserResult.getRootNode().toTree());*/
 
 
         // Semantic Analysis stage
@@ -44,17 +49,17 @@ public class Launcher {
 
 
         // Optimization stage
-        JmmOptimizationImpl ollirGen = new JmmOptimizationImpl();
+        /*JmmOptimizationImpl ollirGen = new JmmOptimizationImpl();
         OllirResult ollirResult = ollirGen.toOllir(semanticsResult);
-        TestUtils.noErrors(ollirResult.getReports());
+        TestUtils.noErrors(ollirResult.getReports());*/
 
         // Print OLLIR code
         //System.out.println(ollirResult.getOllirCode());
 
         // Code generation stage
-        JasminBackendImpl jasminGen = new JasminBackendImpl();
+        /*JasminBackendImpl jasminGen = new JasminBackendImpl();
         JasminResult jasminResult = jasminGen.toJasmin(ollirResult);
-        TestUtils.noErrors(jasminResult.getReports());
+        TestUtils.noErrors(jasminResult.getReports());*/
 
         // Print Jasmin code
         //System.out.println(jasminResult.getJasminCode());

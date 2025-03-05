@@ -21,6 +21,17 @@ public class TypeUtils {
         return new Type("int", false);
     }
 
+    public static Type getType(JmmNode typeNode) {
+        String type = typeNode.get("baseType");
+        boolean isArray = typeNode.getBoolean("isArray", false);
+        return switch (type) {
+            case "int" -> new Type("int", isArray);
+            case "boolean" -> new Type("boolean", false);
+            case "String" -> new Type("String", false);
+            default -> new Type(type, isArray);
+        };
+    }
+
     public static Type convertType(JmmNode typeNode) {
 
         // TODO: When you support new types, this must be updated

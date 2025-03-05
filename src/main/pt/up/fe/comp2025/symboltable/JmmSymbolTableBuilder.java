@@ -35,19 +35,36 @@ public class JmmSymbolTableBuilder {
     }
 
     public JmmSymbolTable build(JmmNode root) {
+        //System.out.println("AST:\n" + root.toTree());
 
         reports = new ArrayList<>();
 
         // TODO: After your grammar supports more things inside the program (e.g., imports) you will have to change this
-        var classDecl = root.getChild(0);
-        SpecsCheck.checkArgument(Kind.CLASS_DECL.check(classDecl), () -> "Expected a class declaration: " + classDecl);
-        String className = classDecl.get("name");
+        var imports = buildImports(root);
+        var classDecl = root.getChildren(CLASS_DECL).getFirst(); // assuming one class
+
+        //SpecsCheck.checkArgument(Kind.CLASS_DECL.check(classDecl), () -> "Expected a class declaration: " + classDecl);
+        String className = classDecl.get("className");
+
         var methods = buildMethods(classDecl);
         var returnTypes = buildReturnTypes(classDecl);
         var params = buildParams(classDecl);
         var locals = buildLocals(classDecl);
 
-        return new JmmSymbolTable(className, methods, returnTypes, params, locals);
+
+        return new JmmSymbolTable(className, methods, returnTypes, params, locals, imports);
+    }
+
+    private List<String> buildImports(JmmNode root) {
+        List<String> imports = new ArrayList<>();
+        for (JmmNode child : root.getChildren(IMPORT_DECL)) {
+            List<String> parts = new ArrayList<>(); // each import can have multiple parts
+            for (JmmNode importPart : child.getChildren()) {
+                parts.add(importPart.get("value"));
+            }
+            imports.add(String.join(".", parts));
+        }
+        return imports;
     }
 
 
@@ -55,12 +72,11 @@ public class JmmSymbolTableBuilder {
         Map<String, Type> map = new HashMap<>();
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
-            var name = method.get("name");
-            // TODO: After you add more types besides 'int', you will have to update this
-            var returnType = TypeUtils.newIntType();
-            map.put(name, returnType);
+            var funcName = method.get("funcName");
+            var returnType = TypeUtils.getType(method.getChild(0));
+            map.put(funcName, returnType);
+            // After adding more types, you will have to update getType in TypeUtils
         }
-
         return map;
     }
 

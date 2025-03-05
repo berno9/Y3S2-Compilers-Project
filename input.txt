@@ -1,0 +1,7 @@
+class Hello {
+    public int hello(int x) {
+        int c;
+        c = 5 * 3;
+        return c;
+    }
+}
