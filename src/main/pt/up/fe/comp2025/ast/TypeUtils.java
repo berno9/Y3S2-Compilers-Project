@@ -24,12 +24,12 @@ public class TypeUtils {
     public static Type getType(JmmNode typeNode) {
         String type = typeNode.get("baseType");
         boolean isArray = typeNode.getBoolean("isArray", false);
-        return switch (type) {
-            case "int" -> new Type("int", isArray);
-            case "boolean" -> new Type("boolean", false);
-            case "String" -> new Type("String", false);
-            default -> new Type(type, isArray);
-        };
+        boolean isVarArgs = typeNode.getBoolean("isVarArgs", false);
+
+        if (isVarArgs) {
+            return new Type(type, false);
+        }
+        return new Type(type, isArray);
     }
 
     public static Type convertType(JmmNode typeNode) {

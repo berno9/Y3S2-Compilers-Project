@@ -18,13 +18,19 @@ program : (importDecl)* classDecl EOF ;
 
 importDecl : 'import' ID ( '.' ID )* ';' ;
 
-classDecl : 'class' className=ID ( 'extends' ID )? '{' ( varDeclaration )* ( methodDecl )* '}' ;
+classDecl
+  : 'class' className=ID superClassDecl? '{' ( varDecl )* ( methodDecl )* '}'
+  ;
 
-varDeclaration : type ID ';' ;
+superClassDecl
+  : 'extends' superClassName=ID
+  ;
+
+varDecl : type fieldName=ID ';' ;
 
 methodDecl locals[boolean isPublic=false]
-    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( type ID ( ',' type ID )* )? ')' '{' ( varDeclaration)* ( stmt )* 'return' expr ';' '}'
-    | (PUBLIC {$isPublic=true;})? 'static' 'void' 'main' '(' 'String' '[' ']' ID ')' '{' ( varDeclaration)* ( stmt )* '}'
+    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( type ID ( ',' type ID )* )? ')' '{' ( varDecl)* ( stmt )* 'return' expr ';' '}'
+    | (PUBLIC {$isPublic=true;})? 'static' 'void' funcName='main' '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}'
     ;
 
 type locals[boolean isArray=false, boolean isVarArgs=false]
