@@ -9,50 +9,69 @@ INT : 'int' ;
 PUBLIC : 'public' ;
 RETURN : 'return' ;
 
-INTEGER : [0-9] ;
-ID : [a-zA-Z]+ ;
-
 WS : [ \t\n\r\f]+ -> skip ;
+SPECIALS : '_' | '$';
+ID : ([a-zA-Z] | SPECIALS) ([a-zA-Z0-9] | SPECIALS)* ;
+INTEGER : '0' | [1-9] [0-9]* ;
 
-program
-    : classDecl EOF
-    ;
+program : (importDecl)* classDecl EOF ;
 
+importDecl : 'import' ID ( '.' ID )* ';' ;
 
 classDecl
-    : CLASS name=ID
-        '{'
-        methodDecl*
-        '}'
-    ;
+  : 'class' className=ID superClassDecl? '{' ( varDecl )* ( methodDecl )* '}'
+  ;
 
-varDecl
-    : type name=ID ';'
-    ;
+superClassDecl
+  : 'extends' superClassName=ID
+  ;
 
-type
-    : name= INT ;
+varDecl : type fieldName=ID ';' ;
 
 methodDecl locals[boolean isPublic=false]
-    : (PUBLIC {$isPublic=true;})?
-        type name=ID
-        '(' param ')'
-        '{' varDecl* stmt* '}'
+    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( type ID ( ',' type ID )* )? ')' '{' ( varDecl)* ( stmt )* 'return' expr ';' '}'
+    | (PUBLIC {$isPublic=true;})? 'static' 'void' funcName='main' '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}'
     ;
 
-param
-    : type name=ID
+type locals[boolean isArray=false, boolean isVarArgs=false]
+    : baseType='int' ('...' {$isVarArgs=true;})? #VarArgsType
+    | baseType='boolean' #BooleanType
+    | baseType='int' ('['']' {$isArray=true;})? #ArrayType
+    | baseType='String'  #StringType
+    | baseType=ID #UserDefinedType
     ;
 
 stmt
-    : expr '=' expr ';' #AssignStmt //
-    | RETURN expr ';' #ReturnStmt
+    : '{' stmt* '}'                         #BlockStatement
+    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStatement
+    | 'while' '(' condition=expr ')' body=stmt         #WhileStatement
+    | expr ';'                                         #ExpressionStatement
+    | variable=ID '=' value=expr ';'                   #Assignment
+    | array=ID '[' index=expr ']' '=' value=expr ';'   #ArrayAssignment
     ;
 
+
 expr
-    : expr op= '*' expr #BinaryExpr //
-    | expr op= '+' expr #BinaryExpr //
-    | value=INTEGER #IntegerLiteral //
-    | name=ID #VarRefExpr //
+    : op='!' expr                                 #Negation
+    | left=expr op=( '*' | '/' ) right=expr       #MultiplicationOrDivision
+    | left=expr op=('+' | '-') right=expr         #AdditionOrSubtraction
+    | left=expr op='<' right=expr                 #LessThan
+    | left=expr op='&&' right=expr                #BooleanAnd
+    | array=expr '[' index=expr ']'               #ArrayAccess
+    | array=expr '.' 'length'                     #ArrayLength
+    | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
+    | 'new' 'int' '[' size=expr ']'               #NewIntArray
+    | 'new' className=ID '(' ')'                  #NewObject
+    | '(' inner=expr ')'                          #ParenthesizedExpr
+    | '[' (expr (',' expr)*)? ']'  #ArrayInitializer
+    | value=INTEGER                                   #IntegerLiteral
+    | 'true'                                      #BooleanTrue
+    | 'false'                                     #BooleanFalse
+    | name=ID                                     #Identifier
+    | 'this'                                      #ThisExpr
     ;
+
+
+
+
 
