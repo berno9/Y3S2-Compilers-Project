@@ -29,9 +29,11 @@ superClassDecl
 varDecl : type fieldName=ID ';' ;
 
 methodDecl locals[boolean isPublic=false]
-    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( type ID ( ',' type ID )* )? ')' '{' ( varDecl)* ( stmt )* 'return' expr ';' '}'
+    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( param ( ',' param )* )? ')' '{' ( varDecl)* ( stmt )* 'return' expr ';' '}'
     | (PUBLIC {$isPublic=true;})? 'static' 'void' funcName='main' '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}'
     ;
+
+param : type paramName=ID;
 
 type locals[boolean isArray=false, boolean isVarArgs=false]
     : baseType='int' ('...' {$isVarArgs=true;})? #VarArgsType
@@ -65,8 +67,8 @@ expr
     | '(' inner=expr ')'                          #ParenthesizedExpr
     | '[' (expr (',' expr)*)? ']'  #ArrayInitializer
     | value=INTEGER                                   #IntegerLiteral
-    | 'true'                                      #BooleanTrue
-    | 'false'                                     #BooleanFalse
+    | 'true'                                      #Boolean
+    | 'false'                                     #Boolean
     | name=ID                                     #VarRefExpr
     | 'this'                                      #ThisExpr
     ;
