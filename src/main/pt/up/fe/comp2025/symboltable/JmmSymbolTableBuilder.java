@@ -135,12 +135,11 @@ public class JmmSymbolTableBuilder {
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("funcName");
             var locals = method.getChildren(VAR_DECL).stream()
-                    .map(varDecl -> new Symbol(TypeUtils.getType(varDecl.getChild(0)), varDecl.getChild(0).get("baseType")))
+                    .map(varDecl -> new Symbol(TypeUtils.getType(varDecl.getChild(0)), varDecl.get("fieldName")))
                     .toList();
 
             map.put(name, locals);
         }
-
         return map;
     }
 

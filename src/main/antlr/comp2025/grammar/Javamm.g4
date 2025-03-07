@@ -46,17 +46,17 @@ stmt
     | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStatement
     | 'while' '(' condition=expr ')' body=stmt         #WhileStatement
     | expr ';'                                         #ExpressionStatement
-    | variable=ID '=' value=expr ';'                   #Assignment
+    | variable=ID '=' value=expr ';'                   #AssignStmt
     | array=ID '[' index=expr ']' '=' value=expr ';'   #ArrayAssignment
     ;
 
 
 expr
     : op='!' expr                                 #Negation
-    | left=expr op=( '*' | '/' ) right=expr       #MultiplicationOrDivision
-    | left=expr op=('+' | '-') right=expr         #AdditionOrSubtraction
-    | left=expr op='<' right=expr                 #LessThan
-    | left=expr op='&&' right=expr                #BooleanAnd
+    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
+    | left=expr op=('+' | '-') right=expr         #BinaryExpr
+    | left=expr op='<' right=expr                 #BinaryExpr
+    | left=expr op='&&' right=expr                #BinaryExpr
     | array=expr '[' index=expr ']'               #ArrayAccess
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
@@ -67,7 +67,7 @@ expr
     | value=INTEGER                                   #IntegerLiteral
     | 'true'                                      #BooleanTrue
     | 'false'                                     #BooleanFalse
-    | name=ID                                     #Identifier
+    | name=ID                                     #VarRefExpr
     | 'this'                                      #ThisExpr
     ;
 
