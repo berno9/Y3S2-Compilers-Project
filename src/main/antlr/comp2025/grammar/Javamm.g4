@@ -29,9 +29,11 @@ superClassDecl
 varDecl : type fieldName=ID ';' ;
 
 methodDecl locals[boolean isPublic=false]
-    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( type ID ( ',' type ID )* )? ')' '{' ( varDecl)* ( stmt )* 'return' expr ';' '}'
+    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( param ( ',' param )* )? ')' '{' ( varDecl)* ( stmt )* 'return' expr ';' '}'
     | (PUBLIC {$isPublic=true;})? 'static' 'void' funcName='main' '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}'
     ;
+
+param : type paramName=ID;
 
 type locals[boolean isArray=false, boolean isVarArgs=false]
     : baseType='int' ('...' {$isVarArgs=true;})? #VarArgsType
@@ -46,17 +48,17 @@ stmt
     | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStatement
     | 'while' '(' condition=expr ')' body=stmt         #WhileStatement
     | expr ';'                                         #ExpressionStatement
-    | variable=ID '=' value=expr ';'                   #Assignment
+    | variable=ID '=' value=expr ';'                   #AssignStmt
     | array=ID '[' index=expr ']' '=' value=expr ';'   #ArrayAssignment
     ;
 
 
 expr
     : op='!' expr                                 #Negation
-    | left=expr op=( '*' | '/' ) right=expr       #MultiplicationOrDivision
-    | left=expr op=('+' | '-') right=expr         #AdditionOrSubtraction
-    | left=expr op='<' right=expr                 #LessThan
-    | left=expr op='&&' right=expr                #BooleanAnd
+    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
+    | left=expr op=('+' | '-') right=expr         #BinaryExpr
+    | left=expr op='<' right=expr                 #BinaryExpr
+    | left=expr op='&&' right=expr                #BinaryExpr
     | array=expr '[' index=expr ']'               #ArrayAccess
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
@@ -65,9 +67,9 @@ expr
     | '(' inner=expr ')'                          #ParenthesizedExpr
     | '[' (expr (',' expr)*)? ']'  #ArrayInitializer
     | value=INTEGER                                   #IntegerLiteral
-    | 'true'                                      #BooleanTrue
-    | 'false'                                     #BooleanFalse
-    | name=ID                                     #Identifier
+    | 'true'                                      #Boolean
+    | 'false'                                     #Boolean
+    | name=ID                                     #VarRefExpr
     | 'this'                                      #ThisExpr
     ;
 
