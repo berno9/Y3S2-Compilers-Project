@@ -23,7 +23,8 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     @Override
     public void buildVisitor() {
         addVisit(Kind.METHOD_DECL, this::getMethodName);
-        addVisit(Kind.BINARY_EXPR, this::checkBinaryExpr);
+        addVisit(Kind.BINARY_EXPR, this::checkBinaryExpression);
+        addVisit(Kind.ASSIGN_STMT, this::checkAssignment);
     }
 
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
@@ -31,21 +32,14 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         return null;
     }
 
-    private Void checkBinaryExpr(JmmNode node, SymbolTable symbolTable) {
+    private Void checkBinaryExpression(JmmNode node, SymbolTable symbolTable) {
         String op = node.get("op");
-        String leftType;
-        String rightType;
-        if (node.getChildren().size() > 1) {
-            leftType = getExpressionType(node.getChild(0), symbolTable);
-            rightType = getExpressionType(node.getChild(1), symbolTable);
-        } else {
-            leftType = getExpressionType(node.getChild(0), symbolTable);
-            rightType = null;
-        }
+        String leftType = getExpressionType(node.getChild(0), symbolTable);
+        String rightType = getExpressionType(node.getChild(1), symbolTable);
 
         if (List.of("+", "-", "*", "/").contains(op)) {
-            boolean errorInt = !Objects.equals(leftType, "int") || !Objects.equals(rightType, "int");
-            boolean errorString = !Objects.equals(leftType, "String") || !Objects.equals(rightType, "String");
+            boolean errorInt = Objects.equals(leftType, "int") && !Objects.equals(rightType, "int") || Objects.equals(rightType, "int") && !Objects.equals(leftType, "int");
+            boolean errorString = Objects.equals(leftType, "String") && !Objects.equals(rightType, "String") || Objects.equals(rightType, "String") && !Objects.equals(leftType, "String");
             if (errorInt || errorString) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
@@ -61,6 +55,41 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                         "Invalid operands for '" + op + "': " + leftType + " and " + rightType + ". Expected both to be 'boolean'."
                 ));
             }
+        }
+        return null;
+    }
+
+    private Void checkAssignment(JmmNode node, SymbolTable symbolTable) {
+        String variable = node.get("variable");
+        JmmNode expression = node.getChild(0);
+
+        // Check whether the variable was already declared
+        var variableType = symbolTable.getParameters(currentMethod).stream()
+                .filter(param -> param.getName().equals(variable))
+                .map(symbol -> symbol.getType().getName())
+                .findFirst()
+                .or(() -> symbolTable.getLocalVariables(currentMethod).stream()
+                        .filter(param -> param.getName().equals(variable))
+                        .map(symbol -> symbol.getType().getName())
+                        .findFirst()
+                ).orElse(null);
+        if (variableType != null) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    node,
+                    "Variable '" + variable + "' not initialized in '" + currentMethod + "'."
+            ));
+        }
+        // Check whether the expression on the right hand side is valid
+        String exprType = getExpressionType(expression, symbolTable);
+
+        // Both sides must be of the same type
+        if (!Objects.equals(variableType, exprType)) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    node,
+                    "Assignment of '" + variable + "' is not of type '" + exprType + "'"
+            ));
         }
         return null;
     }
