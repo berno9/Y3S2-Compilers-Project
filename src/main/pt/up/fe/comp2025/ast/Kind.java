@@ -15,6 +15,7 @@ import java.util.Set;
  */
 public enum Kind {
     PROGRAM,
+    IMPORT_DECL,
     CLASS_DECL,
     VAR_DECL,
     TYPE,
@@ -22,12 +23,15 @@ public enum Kind {
     PARAM,
     STMT,
     ASSIGN_STMT,
+    ARRAY_ASSIGN,
     RETURN_STMT,
     EXPR,
+    NEGATION,
     BINARY_EXPR,
+    ARRAY_ACCESS,
     INTEGER_LITERAL,
-    VAR_REF_EXPR,
-    IMPORT_DECL;
+    VAR_REF_EXPR;
+
 
 
     private final String name;

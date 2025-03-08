@@ -1,9 +1,12 @@
 package pt.up.fe.comp2025.ast;
 
+import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
+
+import java.util.Objects;
 
 /**
  * Utility methods regarding types.
@@ -35,7 +38,7 @@ public class TypeUtils {
     public static Type convertType(JmmNode typeNode) {
 
         // TODO: When you support new types, this must be updated
-        var name = typeNode.get("name");
+        var name = typeNode.get("baseType");
         var isArray = false;
 
         return new Type(name, isArray);
@@ -43,10 +46,8 @@ public class TypeUtils {
 
 
     /**
-     * Gets the {@link Type} of an arbitrary expression.
+     * Gets the {@link Type} of an arbitrary expression. For later use.
      *
-     * @param expr
-     * @return
      */
     public Type getExprType(JmmNode expr) {
 
@@ -54,5 +55,41 @@ public class TypeUtils {
         return new Type("int", false);
     }
 
+
+    /**
+     * Gets the {@link Type} of an arbitrary expression in a method.
+     *
+     */
+    public static Type getExpressionType(JmmNode exprNode, String currentMethod, SymbolTable symbolTable) {
+        switch (exprNode.getKind()) {
+            case "BinaryExpr": // just recurse further down
+                Type leftType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
+                Type rightType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
+            case "ArrayAccess": // same thing
+                Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
+                Type indexType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
+            case "IntegerLiteral":
+                return new Type("int", false);
+            case "Boolean":
+                return new Type("boolean", false);
+            case "VarRefExpr":
+                return getVariableType(exprNode.get("name"), currentMethod, symbolTable);
+        }
+        return new Type("void", false);
+    }
+
+    // Retrieves variable type, which is either a parameter or a local field
+    public static Type getVariableType(String variable, String currentMethod, SymbolTable symbolTable) {
+        return symbolTable.getParameters(currentMethod).stream()
+                .filter(param -> param.getName().equals(variable))
+                .map(Symbol::getType)
+                .findFirst()
+                .or(() -> symbolTable.getLocalVariables(currentMethod).stream()
+                        .filter(param -> param.getName().equals(variable))
+                        .map(Symbol::getType)
+                        .findFirst()
+                )
+                .orElse(null);
+    }
 
 }
