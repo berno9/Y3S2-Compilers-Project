@@ -13,8 +13,7 @@ import pt.up.fe.comp2025.utils.ReportUtils;
 import java.util.List;
 import java.util.Objects;
 
-import static pt.up.fe.comp2025.ast.TypeUtils.getExpressionType;
-import static pt.up.fe.comp2025.ast.TypeUtils.getVariableType;
+import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
 /**
  * Ensures valid operations.
@@ -27,10 +26,13 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     public void buildVisitor() {
         addVisit(Kind.METHOD_DECL, this::getMethodName);
         addVisit(Kind.NEGATION, this::checkNegation);
-        addVisit(Kind.BINARY_EXPR, this::checkBinaryExpression);
+        addVisit(Kind.BINARY_EXPR, this::checkBinaryExpr);
+        addVisit(Kind.COND_STMT, this::checkConditionStmt);
         addVisit(Kind.ASSIGN_STMT, this::checkAssignment);
-        addVisit(Kind.ARRAY_ASSIGN, this::checkArrayAssignment);
-        addVisit(Kind.ARRAY_ACCESS, this::checkArrayExpression);
+        //addVisit(Kind.ARRAY_ASSIGN, this::checkArrayAssignment);
+        addVisit(Kind.ARRAY_ACCESS, this::checkArrayAccessExpr);
+        addVisit(Kind.NEW_INT_ARRAY, this::checkNewArrayExpr);
+        addVisit(Kind.ARRAY_INITIALIZER, this::checkArrayInitializerExpr);
     }
 
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
@@ -40,6 +42,9 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
     private Void checkNegation(JmmNode negExprNode, SymbolTable symbolTable) {
         Type type = getExpressionType(negExprNode.getChild(0),currentMethod, symbolTable);
+        if (type == null) {
+            throw new RuntimeException("Type not handled in getExpressionType.");
+        }
         if (!Objects.equals(type.getName(), "boolean")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
@@ -50,43 +55,58 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         return null;
     }
 
-    private Void checkBinaryExpression(JmmNode exprNode, SymbolTable symbolTable) {
+    private Void checkBinaryExpr(JmmNode exprNode, SymbolTable symbolTable) {
         String op = exprNode.get("op");
         Type left = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
         Type right = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
 
         if (left == null || right == null) {
-            return null;
+            throw new RuntimeException("Type not handled in getExpressionType.");
         }
 
-        String leftType = left.getName();
-        String rightType = right.getName();
-        if (!(Objects.equals(leftType, rightType) && !Objects.equals(leftType, null))) {
+        String leftName = left.getName();
+        String rightName = right.getName();
+        if (areDifferentTypes(left, right)) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     exprNode,
-                    "Type mismatch between " + leftType + " and " + rightType + "."
+                    "Type mismatch between " + leftName + " and " + rightName + "."
             ));
         }
 
         if (List.of("+", "-", "*", "/", "<", ">").contains(op)) {
-            boolean errorInt = Objects.equals(leftType, "int") && !Objects.equals(rightType, "int") || Objects.equals(rightType, "int") && !Objects.equals(leftType, "int");
-            boolean errorString = Objects.equals(leftType, "String") && !Objects.equals(rightType, "String") || Objects.equals(rightType, "String") && !Objects.equals(leftType, "String");
-            if (errorInt || errorString) {
+            boolean errorInt = Objects.equals(leftName, "int") && !Objects.equals(rightName, "int") || Objects.equals(rightName, "int") && !Objects.equals(leftName, "int");
+            //boolean errorString = Objects.equals(leftName, "String") && !Objects.equals(rightName, "String") || Objects.equals(rightName, "String") && !Objects.equals(leftName, "String");
+            if (errorInt) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         exprNode,
-                        "Invalid operands for '" + op + "': " + leftType + " and " + rightType + ". Expected both to be 'int' or 'String'."
+                        "Invalid operands for '" + op + "': " + leftName + " and " + rightName + ". Expected both to be 'int' or 'String'."
                 ));
             }
         } else if (List.of("&&", "||").contains(op)) {
-            if (!Objects.equals(leftType, "boolean") || !Objects.equals(rightType, "boolean")) {
+            if (!Objects.equals(leftName, "boolean") || !Objects.equals(rightName, "boolean")) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         exprNode,
-                        "Invalid operands for '" + op + "': " + leftType + " and " + rightType + ". Expected both to be 'boolean'."
+                        "Invalid operands for '" + op + "': " + leftName + " and " + rightName + ". Expected both to be 'boolean'."
                 ));
             }
+        }
+        return null;
+    }
+
+    private Void checkConditionStmt(JmmNode stmtNode, SymbolTable symbolTable) {
+        Type conditionType = getExpressionType(stmtNode.getChild(0), currentMethod, symbolTable);
+        if (conditionType == null) {
+            throw new RuntimeException("Type not handled in getExpressionType.");
+        }
+        if (!Objects.equals(conditionType.getName(), "boolean")) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    stmtNode,
+                    "Condition in statement must be boolean." + conditionType.getName()
+            ));
         }
         return null;
     }
@@ -96,19 +116,12 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         JmmNode expression = assignStmtNode.getChild(0);
 
         // Get left hand side type
-        String variableType = getVariableType(variable, currentMethod, symbolTable).getName();
-        if (variableType == null) {  // in case it wasn't initialized
-            addReport(ReportUtils.buildErrorReport(
-                    Stage.SEMANTIC,
-                    assignStmtNode,
-                    "Variable '" + variable + "' not initialized in '" + currentMethod + "'."
-            ));
-        }
+        Type variableType = getVariableType(variable, currentMethod, symbolTable);
         // Get right hand side type
-        String exprType = getExpressionType(expression, currentMethod, symbolTable).getName();
+        Type exprType = getExpressionType(expression, currentMethod, symbolTable);
 
         // Both sides must be of the same type
-        if (!Objects.equals(variableType, exprType)) {
+        if (areDifferentTypes(variableType, exprType)) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignStmtNode,
@@ -118,14 +131,14 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         return null;
     }
 
-    private Void checkArrayAssignment(JmmNode assignStmtNode, SymbolTable symbolTable) {
+    /*private Void checkArrayAssignment(JmmNode assignStmtNode, SymbolTable symbolTable) {
         String arrayName = assignStmtNode.get("array");
         String indexType = getExpressionType(assignStmtNode.getChild(0), currentMethod, symbolTable).getName();
         String valueType = getExpressionType(assignStmtNode.getChild(1), currentMethod, symbolTable).getName();
 
         // array must have been initialized first
         Type arrayType = getVariableType(arrayName, currentMethod, symbolTable);
-        if (arrayType == null) {  // in case it wasn't initialized
+        if (arrayType == null) {  // in case it wasn't initialized - redundant, done by UndeclaredVariable
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignStmtNode,
@@ -149,28 +162,57 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
 
         return null;
-    }
+    }*/
 
-    private Void checkArrayExpression(JmmNode exprNode, SymbolTable symbolTable) {
-        Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
-        Type indexType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
+    private Void checkArrayAccessExpr(JmmNode exprNode, SymbolTable symbolTable) {
+        Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable); // VarRefExpr (int, true)
+        Type indexType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable); // (int, false)
 
+        if (arrayType == null || indexType == null) {
+            throw new RuntimeException("Type not handled in getExpressionType.");
+        }
         // check whether it is of int array type
-        if (arrayType == null || !Objects.equals(arrayType.getName(), "int") || !arrayType.isArray()) {
+        if (!Objects.equals(arrayType.getName(), "int") || !arrayType.isArray()) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     exprNode,
                     "Tried to index a non-array variable: " + arrayType.getName()
             ));
         }
-        if (indexType == null || !Objects.equals(indexType.getName(), "int")) {
+        if (!Objects.equals(indexType.getName(), "int")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     exprNode,
                     "Index of array must be an integer: " + indexType.getName()
             ));
         }
+        return null;
+    }
 
+    private Void checkNewArrayExpr(JmmNode newExprNode, SymbolTable symbolTable) {
+        Type sizeExprType = getExpressionType(newExprNode.getChild(0), currentMethod, symbolTable);
+
+        if (sizeExprType.getName().equals("int")) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    newExprNode,
+                    "Initializer of array must be an integer and not: " + sizeExprType.getName()
+            ));
+        }
+        return null;
+    }
+
+    private Void checkArrayInitializerExpr(JmmNode exprNode, SymbolTable symbolTable) {
+        boolean allInt = exprNode.getChildren().stream()
+                .allMatch(child ->
+                        getExpressionType(child, currentMethod, symbolTable).getName().equals("int"));
+        if (!allInt) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    exprNode,
+                    "Array elements must all be integers."
+            ));
+        }
         return null;
     }
 }

@@ -55,6 +55,16 @@ public class TypeUtils {
         return new Type("int", false);
     }
 
+    /**
+     * Returns true if two types are different.
+     *
+     */
+    public static boolean areDifferentTypes(Type type1, Type type2) {
+        if (type1 == null || type2 == null) {
+            return false;
+        }
+        return !(Objects.equals(type1.getName(), type2.getName()) && type1.isArray() == type2.isArray());
+    }
 
     /**
      * Gets the {@link Type} of an arbitrary expression in a method.
@@ -65,17 +75,22 @@ public class TypeUtils {
             case "BinaryExpr": // just recurse further down
                 Type leftType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
                 Type rightType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
-            case "ArrayAccess": // same thing
-                Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
-                Type indexType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
+                if (areDifferentTypes(leftType, rightType)) {
+                    return new Type("wrong", false);
+                }
+            case "NewIntArray":
+            case "ArrayInitializer":
+                return new Type("int", true);
             case "IntegerLiteral":
                 return new Type("int", false);
             case "Boolean":
                 return new Type("boolean", false);
             case "VarRefExpr":
                 return getVariableType(exprNode.get("name"), currentMethod, symbolTable);
+            default:
+                return new Type("wrong", false);
         }
-        return new Type("void", false);
+        //return null;
     }
 
     // Retrieves variable type, which is either a parameter or a local field
@@ -89,7 +104,7 @@ public class TypeUtils {
                         .map(Symbol::getType)
                         .findFirst()
                 )
-                .orElse(null);
+                .orElse(new Type("wrong", false));
     }
 
 }

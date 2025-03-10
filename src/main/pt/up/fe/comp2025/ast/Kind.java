@@ -22,6 +22,7 @@ public enum Kind {
     METHOD_DECL,
     PARAM,
     STMT,
+    COND_STMT,
     ASSIGN_STMT,
     ARRAY_ASSIGN,
     RETURN_STMT,
@@ -29,6 +30,8 @@ public enum Kind {
     NEGATION,
     BINARY_EXPR,
     ARRAY_ACCESS,
+    NEW_INT_ARRAY,
+    ARRAY_INITIALIZER,
     INTEGER_LITERAL,
     VAR_REF_EXPR;
 

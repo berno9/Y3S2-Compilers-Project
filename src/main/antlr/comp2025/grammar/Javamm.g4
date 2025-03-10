@@ -44,33 +44,33 @@ type locals[boolean isArray=false, boolean isVarArgs=false]
     ;
 
 stmt
-    : '{' stmt* '}'                         #BlockStatement
-    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStatement
-    | 'while' '(' condition=expr ')' body=stmt         #WhileStatement
-    | expr ';'                                         #ExpressionStatement
-    | variable=ID '=' value=expr ';'                   #AssignStmt
+    : '{' stmt* '}'                         #BlockStmt
+    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #CondStmt // TypeCheckVisitor
+    | 'while' '(' condition=expr ')' body=stmt         #CondStmt                // TypeCheckVisitor
+    | expr ';'                                         #ExpressionStmt
+    | variable=ID '=' value=expr ';'                   #AssignStmt    // TypeCheckVisitor
     | array=ID '[' index=expr ']' '=' value=expr ';'   #ArrayAssign
     ;
 
 
 expr
-    : op='!' expr                                 #Negation
-    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
-    | left=expr op=('+' | '-') right=expr         #BinaryExpr
-    | left=expr op=('<' | '>') right=expr         #BinaryExpr
-    | left=expr op='&&' right=expr                #BinaryExpr
-    | left=expr op='||' right=expr                #BinaryExpr
-    | array=expr '[' index=expr ']'               #ArrayAccess
+    : op='!' expr                                 #Negation // TypeCheckVisitor
+    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr // TypeCheckVisitor
+    | left=expr op=('+' | '-') right=expr         #BinaryExpr // TypeCheckVisitor
+    | left=expr op=('<' | '>') right=expr         #BinaryExpr // TypeCheckVisitor
+    | left=expr op='&&' right=expr                #BinaryExpr // TypeCheckVisitor
+    | left=expr op='||' right=expr                #BinaryExpr // TypeCheckVisitor
+    | array=expr '[' index=expr ']'               #ArrayAccess // TypeCheckVisitor
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
-    | 'new' 'int' '[' size=expr ']'               #NewIntArray
+    | 'new' 'int' '[' size=expr ']'               #NewIntArray  // TypeCheckVisitor
     | 'new' className=ID '(' ')'                  #NewObject
     | '(' inner=expr ')'                          #ParenthesizedExpr
-    | '[' (expr (',' expr)*)? ']'  #ArrayInitializer
-    | value=INTEGER                                   #IntegerLiteral
+    | '[' (expr (',' expr)*)? ']'                 #ArrayInitializer // TypeCheckVisitor
+    | value=INTEGER                               #IntegerLiteral  // TypeCheckVisitor
     | 'true'                                      #Boolean
     | 'false'                                     #Boolean
-    | name=ID                                     #VarRefExpr
+    | name=ID                                     #VarRefExpr  // TypeCheckVisitor
     | 'this'                                      #ThisExpr
     ;
 
