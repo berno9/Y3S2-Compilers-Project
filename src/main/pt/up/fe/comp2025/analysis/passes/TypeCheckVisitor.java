@@ -27,9 +27,9 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         addVisit(Kind.METHOD_DECL, this::getMethodName);
         addVisit(Kind.NEGATION, this::checkNegation);
         addVisit(Kind.BINARY_EXPR, this::checkBinaryExpr);
-        addVisit(Kind.COND_STMT, this::checkConditionStmt);
+        addVisit(Kind.IF_ELSE_STMT, this::checkConditionStmt);
+        addVisit(Kind.WHILE_STMT, this::checkConditionStmt);
         addVisit(Kind.ASSIGN_STMT, this::checkAssignment);
-        //addVisit(Kind.ARRAY_ASSIGN, this::checkArrayAssignment);
         addVisit(Kind.ARRAY_ACCESS, this::checkArrayAccessExpr);
         addVisit(Kind.NEW_INT_ARRAY, this::checkNewArrayExpr);
         addVisit(Kind.ARRAY_INITIALIZER, this::checkArrayInitializerExpr);
@@ -112,6 +112,9 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkAssignment(JmmNode assignStmtNode, SymbolTable symbolTable) {
+        if (Objects.equals(assignStmtNode.getChild(0).getKind(), "NewObject")) {
+            return null; // case of NewObject should be handled by ObjectVisitor
+        }
         String variable = assignStmtNode.get("variable");
         JmmNode expression = assignStmtNode.getChild(0);
 
@@ -121,7 +124,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         Type exprType = getExpressionType(expression, currentMethod, symbolTable);
 
         // Both sides must be of the same type
-        if (areDifferentTypes(variableType, exprType)) {
+        if (areDifferentTypes(variableType, exprType)) { /// another condition here
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignStmtNode,
@@ -130,39 +133,6 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
         return null;
     }
-
-    /*private Void checkArrayAssignment(JmmNode assignStmtNode, SymbolTable symbolTable) {
-        String arrayName = assignStmtNode.get("array");
-        String indexType = getExpressionType(assignStmtNode.getChild(0), currentMethod, symbolTable).getName();
-        String valueType = getExpressionType(assignStmtNode.getChild(1), currentMethod, symbolTable).getName();
-
-        // array must have been initialized first
-        Type arrayType = getVariableType(arrayName, currentMethod, symbolTable);
-        if (arrayType == null) {  // in case it wasn't initialized - redundant, done by UndeclaredVariable
-            addReport(ReportUtils.buildErrorReport(
-                    Stage.SEMANTIC,
-                    assignStmtNode,
-                    "Variable '" + arrayName + "' not initialized in '" + currentMethod + "'."
-            ));
-        }
-        if (arrayType != null && !arrayType.isArray()) {  // if it's not an array
-            addReport(ReportUtils.buildErrorReport(
-                    Stage.SEMANTIC,
-                    assignStmtNode,
-                    "Variable '" + arrayName + "is not an array."
-            ));
-        }
-        // Index and value must be of type int
-        if (!Objects.equals(indexType, "int") && !Objects.equals(valueType, "int")) {
-            addReport(ReportUtils.buildErrorReport(
-               Stage.SEMANTIC,
-               assignStmtNode,
-               "Index and corresponding assignment must be of type int. Current type: " + indexType
-            ));
-        }
-
-        return null;
-    }*/
 
     private Void checkArrayAccessExpr(JmmNode exprNode, SymbolTable symbolTable) {
         Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable); // VarRefExpr (int, true)
@@ -192,7 +162,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     private Void checkNewArrayExpr(JmmNode newExprNode, SymbolTable symbolTable) {
         Type sizeExprType = getExpressionType(newExprNode.getChild(0), currentMethod, symbolTable);
 
-        if (sizeExprType.getName().equals("int")) {
+        if (!sizeExprType.getName().equals("int")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     newExprNode,
