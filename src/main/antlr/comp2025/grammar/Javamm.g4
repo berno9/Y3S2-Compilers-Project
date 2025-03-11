@@ -13,6 +13,7 @@ WS : [ \t\n\r\f]+ -> skip ;
 SPECIALS : '_' | '$';
 ID : ([a-zA-Z] | SPECIALS) ([a-zA-Z0-9] | SPECIALS)* ;
 INTEGER : '0' | [1-9] [0-9]* ;
+COMMENT : '//' ~[\r\n]* -> skip ;
 
 program : (importDecl)* classDecl EOF ;
 
@@ -45,8 +46,8 @@ type locals[boolean isArray=false, boolean isVarArgs=false]
 
 stmt
     : '{' stmt* '}'                         #BlockStmt
-    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #CondStmt // TypeCheckVisitor
-    | 'while' '(' condition=expr ')' body=stmt         #CondStmt                // TypeCheckVisitor
+    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStmt // TypeCheckVisitor
+    | 'while' '(' condition=expr ')' body=stmt         #WhileStmt                // TypeCheckVisitor
     | expr ';'                                         #ExpressionStmt
     | variable=ID '=' value=expr ';'                   #AssignStmt    // TypeCheckVisitor
     | array=ID '[' index=expr ']' '=' value=expr ';'   #ArrayAssign
@@ -64,7 +65,7 @@ expr
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
     | 'new' 'int' '[' size=expr ']'               #NewIntArray  // TypeCheckVisitor
-    | 'new' className=ID '(' ')'                  #NewObject
+    | 'new' className=ID '(' ')'                       #NewObject
     | '(' inner=expr ')'                          #ParenthesizedExpr
     | '[' (expr (',' expr)*)? ']'                 #ArrayInitializer // TypeCheckVisitor
     | value=INTEGER                               #IntegerLiteral  // TypeCheckVisitor

@@ -78,8 +78,7 @@ public class TypeUtils {
                 if (areDifferentTypes(leftType, rightType)) {
                     return new Type("wrong", false);
                 }
-            case "NewIntArray":
-            case "ArrayInitializer":
+            case "NewIntArray", "ArrayInitializer":
                 return new Type("int", true);
             case "IntegerLiteral":
                 return new Type("int", false);
