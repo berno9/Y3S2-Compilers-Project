@@ -7,6 +7,7 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
 
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Utility methods regarding types.
@@ -84,7 +85,7 @@ public class TypeUtils {
                 return new Type("int", false);
             case "Boolean":
                 return new Type("boolean", false);
-            case "VarRefExpr":
+            case "NewObject", "VarRefExpr":
                 return getVariableType(exprNode.get("name"), currentMethod, symbolTable);
             default:
                 return new Type("wrong", false);
@@ -92,7 +93,10 @@ public class TypeUtils {
         //return null;
     }
 
-    // Retrieves variable type, which is either a parameter or a local field
+    // Retrieves variable type, which can be:
+    // a parameter
+    // a local field
+    // class or superclass
     public static Type getVariableType(String variable, String currentMethod, SymbolTable symbolTable) {
         return symbolTable.getParameters(currentMethod).stream()
                 .filter(param -> param.getName().equals(variable))
@@ -103,6 +107,18 @@ public class TypeUtils {
                         .map(Symbol::getType)
                         .findFirst()
                 )
+                .or(() -> {
+                    String className = symbolTable.getClassName();
+                    String superClassName = symbolTable.getSuper();
+
+                    if (variable.equals(className)) {
+                        return Optional.of(new Type(className, false));
+                    }
+                    else if (variable.equals(superClassName)) {
+                        return Optional.of(new Type(superClassName, false));
+                    }
+                    return Optional.empty();
+                })
                 .orElse(new Type("wrong", false));
     }
 

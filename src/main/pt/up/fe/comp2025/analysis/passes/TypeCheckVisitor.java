@@ -112,9 +112,6 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkAssignment(JmmNode assignStmtNode, SymbolTable symbolTable) {
-        if (Objects.equals(assignStmtNode.getChild(0).getKind(), "NewObject")) {
-            return null; // case of NewObject should be handled by ObjectVisitor
-        }
         String variable = assignStmtNode.get("variable");
         JmmNode expression = assignStmtNode.getChild(0);
 
@@ -123,8 +120,10 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         // Get right hand side type
         Type exprType = getExpressionType(expression, currentMethod, symbolTable);
 
+        boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
+                Objects.equals(variableType.getName(), symbolTable.getSuper());
         // Both sides must be of the same type
-        if (areDifferentTypes(variableType, exprType)) { /// another condition here
+        if (areDifferentTypes(variableType, exprType) && !extendsRule) { // or if right extends left then left can be right
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignStmtNode,
