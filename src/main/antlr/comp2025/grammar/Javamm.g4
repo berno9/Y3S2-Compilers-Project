@@ -65,7 +65,7 @@ expr
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
     | 'new' 'int' '[' size=expr ']'               #NewIntArray  // TypeCheckVisitor
-    | 'new' className=ID '(' ')'                       #NewObject
+    | 'new' name=ID '(' ')'                       #NewObject
     | '(' inner=expr ')'                          #ParenthesizedExpr
     | '[' (expr (',' expr)*)? ']'                 #ArrayInitializer // TypeCheckVisitor
     | value=INTEGER                               #IntegerLiteral  // TypeCheckVisitor
