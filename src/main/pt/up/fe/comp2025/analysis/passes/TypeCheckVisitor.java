@@ -28,9 +28,6 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         addVisit(Kind.METHOD_DECL, this::getMethodName);
         addVisit(Kind.NEGATION, this::checkNegation);
         addVisit(Kind.BINARY_EXPR, this::checkBinaryExpr);
-        addVisit(Kind.IF_ELSE_STMT, this::checkConditionStmt);
-        addVisit(Kind.WHILE_STMT, this::checkConditionStmt);
-        addVisit(Kind.ASSIGN_STMT, this::checkAssignment);
         addVisit(Kind.ARRAY_ACCESS, this::checkArrayAccessExpr);
         addVisit(Kind.METHOD_CALL, this::checkMethodCall);
         addVisit(Kind.NEW_INT_ARRAY, this::checkNewArrayExpr);
@@ -98,54 +95,6 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         return null;
     }
 
-    private Void checkConditionStmt(JmmNode stmtNode, SymbolTable symbolTable) {
-        Type conditionType = getExpressionType(stmtNode.getChild(0), currentMethod, symbolTable);
-        if (conditionType == null) {
-            throw new RuntimeException("Type not handled in getExpressionType.");
-        }
-        if (!Objects.equals(conditionType.getName(), "boolean")) {
-            addReport(ReportUtils.buildErrorReport(
-                    Stage.SEMANTIC,
-                    stmtNode,
-                    "Condition in statement must be boolean." + conditionType.getName()
-            ));
-        }
-        return null;
-    }
-
-    private Void checkAssignment(JmmNode assignStmtNode, SymbolTable symbolTable) {
-        String variable = assignStmtNode.get("variable");
-        JmmNode expression = assignStmtNode.getChild(0);
-
-        // Get left hand side type
-        Type variableType = getVariableType(variable, currentMethod, symbolTable);
-        System.out.println("Variable: " + variable);
-        System.out.println("Variable type: " + variableType);
-        // Get right hand side type
-        Type exprType = getExpressionType(expression, currentMethod, symbolTable);
-        System.out.println("Expression: " + expression);
-        System.out.println("Expression type: " + exprType);
-
-        boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
-                Objects.equals(variableType.getName(), symbolTable.getSuper());
-
-        boolean importRule = symbolTable.getImports().contains(exprType.getName());
-
-        System.out.println("Import" + variableType.getName());
-        System.out.println("Import" + exprType.getName());
-
-        System.out.println("/////// \n");
-        // Both sides must be of the same type
-        if (areDifferentTypes(variableType, exprType) && !extendsRule && !importRule) {
-            addReport(ReportUtils.buildErrorReport(
-                    Stage.SEMANTIC,
-                    assignStmtNode,
-                    "Assignment of '" + variable + "' is not of type '" + exprType + "'"
-            ));
-        }
-        return null;
-    }
-
     private Void checkArrayAccessExpr(JmmNode exprNode, SymbolTable symbolTable) {
         Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable); // VarRefExpr (int, true)
         Type indexType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable); // (int, false)
@@ -172,6 +121,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
+        // check whether object is itself
         Type variableType = getExpressionType(callNode.getChild(0), currentMethod, symbolTable);
         if (!Objects.equals(variableType.getName(), symbolTable.getClassName())) {
             addReport(ReportUtils.buildErrorReport(
@@ -180,20 +130,24 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                     "Tried to call a method on a non-declared object: " + variableType.getName()
             ));
         }
+        // method must be of class or imported
         String method = callNode.get("method");
-        boolean methodExists = symbolTable.getMethods().contains(method);
-        if (!methodExists) {
+        boolean methodInClass = symbolTable.getMethods().contains(method);
+        boolean methodImported = symbolTable.getImports().contains(symbolTable.getSuper()) &&
+                variableType.getName().equals(symbolTable.getClassName());
+        if (!methodInClass && !methodImported) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
                     "Tried to call a method that does not exist: " + method
             ));
         }
+        // Method arguments must be of the correct type
         List<JmmNode> arguments = callNode.getChildren(PARAM);
         List<Symbol> params = symbolTable.getParameters(method);
-
         for (int i = 0; i < arguments.size(); i++) {
-            if (areDifferentTypes(getType(arguments.get(i).getChild(0)), params.get(i).getType())) {
+            if (areDifferentTypes(getType(arguments.get(i).getChild(0)), params.get(i).getType()) ||
+                arguments.size() != params.size()) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         callNode,
