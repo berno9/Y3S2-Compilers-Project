@@ -31,6 +31,7 @@ public enum Kind {
     NEGATION,
     BINARY_EXPR,
     ARRAY_ACCESS,
+    METHOD_CALL,
     NEW_INT_ARRAY,
     NEW_OBJECT,
     ARRAY_INITIALIZER,

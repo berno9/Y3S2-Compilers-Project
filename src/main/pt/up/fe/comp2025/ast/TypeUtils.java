@@ -98,6 +98,7 @@ public class TypeUtils {
     // a local field
     // class or superclass
     public static Type getVariableType(String variable, String currentMethod, SymbolTable symbolTable) {
+        System.out.println("-1 \n");
         return symbolTable.getParameters(currentMethod).stream()
                 .filter(param -> param.getName().equals(variable))
                 .map(Symbol::getType)
@@ -108,16 +109,25 @@ public class TypeUtils {
                         .findFirst()
                 )
                 .or(() -> {
+                    System.out.println("0 \n");
                     String className = symbolTable.getClassName();
                     String superClassName = symbolTable.getSuper();
 
                     if (variable.equals(className)) {
+                        System.out.println("1 \n");
                         return Optional.of(new Type(className, false));
                     }
                     else if (variable.equals(superClassName)) {
+                        System.out.println("2 \n");
                         return Optional.of(new Type(superClassName, false));
+                    } else {
+                        System.out.println("3 \n");
+                        return symbolTable.getImports().stream()
+                                .filter(imp -> Objects.equals(imp, variable))
+                                .map(imp -> new Type(imp, false))
+                                .findFirst();
                     }
-                    return Optional.empty();
+                    //return Optional.empty();
                 })
                 .orElse(new Type("wrong", false));
     }
