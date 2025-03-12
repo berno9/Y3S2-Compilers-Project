@@ -13,6 +13,7 @@ import pt.up.fe.comp2025.utils.ReportUtils;
 import java.util.List;
 import java.util.Objects;
 
+import static pt.up.fe.comp2025.ast.Kind.PARAM;
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
 /**
@@ -31,6 +32,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         addVisit(Kind.WHILE_STMT, this::checkConditionStmt);
         addVisit(Kind.ASSIGN_STMT, this::checkAssignment);
         addVisit(Kind.ARRAY_ACCESS, this::checkArrayAccessExpr);
+        addVisit(Kind.METHOD_CALL, this::checkMethodCall);
         addVisit(Kind.NEW_INT_ARRAY, this::checkNewArrayExpr);
         addVisit(Kind.ARRAY_INITIALIZER, this::checkArrayInitializerExpr);
     }
@@ -117,13 +119,24 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
         // Get left hand side type
         Type variableType = getVariableType(variable, currentMethod, symbolTable);
+        System.out.println("Variable: " + variable);
+        System.out.println("Variable type: " + variableType);
         // Get right hand side type
         Type exprType = getExpressionType(expression, currentMethod, symbolTable);
+        System.out.println("Expression: " + expression);
+        System.out.println("Expression type: " + exprType);
 
         boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
                 Objects.equals(variableType.getName(), symbolTable.getSuper());
+
+        boolean importRule = symbolTable.getImports().contains(exprType.getName());
+
+        System.out.println("Import" + variableType.getName());
+        System.out.println("Import" + exprType.getName());
+
+        System.out.println("/////// \n");
         // Both sides must be of the same type
-        if (areDifferentTypes(variableType, exprType) && !extendsRule) { // or if right extends left then left can be right
+        if (areDifferentTypes(variableType, exprType) && !extendsRule && !importRule) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignStmtNode,
@@ -154,6 +167,40 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                     exprNode,
                     "Index of array must be an integer: " + indexType.getName()
             ));
+        }
+        return null;
+    }
+
+    private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
+        Type variableType = getExpressionType(callNode.getChild(0), currentMethod, symbolTable);
+        if (!Objects.equals(variableType.getName(), symbolTable.getClassName())) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    callNode,
+                    "Tried to call a method on a non-declared object: " + variableType.getName()
+            ));
+        }
+        String method = callNode.get("method");
+        boolean methodExists = symbolTable.getMethods().contains(method);
+        if (!methodExists) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    callNode,
+                    "Tried to call a method that does not exist: " + method
+            ));
+        }
+        List<JmmNode> arguments = callNode.getChildren(PARAM);
+        List<Symbol> params = symbolTable.getParameters(method);
+
+        for (int i = 0; i < arguments.size(); i++) {
+            if (areDifferentTypes(getType(arguments.get(i).getChild(0)), params.get(i).getType())) {
+                addReport(ReportUtils.buildErrorReport(
+                        Stage.SEMANTIC,
+                        callNode,
+                        "Called arguments do not match expected parameters: " + method
+                ));
+                break;
+            }
         }
         return null;
     }

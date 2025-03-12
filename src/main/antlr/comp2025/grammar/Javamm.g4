@@ -17,7 +17,9 @@ COMMENT : '//' ~[\r\n]* -> skip ;
 
 program : (importDecl)* classDecl EOF ;
 
-importDecl : 'import' ID ( '.' ID )* ';' ;
+importDecl : 'import' importName ( '.' importName)* ';' ;
+
+importName : value=ID;
 
 classDecl
   : 'class' className=ID superClassDecl? '{' ( varDecl )* ( methodDecl )* '}'
@@ -63,7 +65,7 @@ expr
     | left=expr op='||' right=expr                #BinaryExpr // TypeCheckVisitor
     | array=expr '[' index=expr ']'               #ArrayAccess // TypeCheckVisitor
     | array=expr '.' 'length'                     #ArrayLength
-    | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
+    | object=expr '.' method=ID '(' (param ( ',' param )* )? ')'  #MethodCall
     | 'new' 'int' '[' size=expr ']'               #NewIntArray  // TypeCheckVisitor
     | 'new' name=ID '(' ')'                       #NewObject
     | '(' inner=expr ')'                          #ParenthesizedExpr
