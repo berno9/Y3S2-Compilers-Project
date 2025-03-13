@@ -13,6 +13,7 @@ import pt.up.fe.comp2025.utils.ReportUtils;
 import java.util.List;
 import java.util.Objects;
 
+import static pt.up.fe.comp2025.ast.Kind.EXPR;
 import static pt.up.fe.comp2025.ast.Kind.PARAM;
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
@@ -123,7 +124,8 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
         // check whether object is itself
         Type variableType = getExpressionType(callNode.getChild(0), currentMethod, symbolTable);
-        if (!Objects.equals(variableType.getName(), symbolTable.getClassName())) {
+        if (!Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
+                !symbolTable.getImports().contains(variableType.getName())) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
@@ -133,8 +135,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         // method must be of class or imported
         String method = callNode.get("method");
         boolean methodInClass = symbolTable.getMethods().contains(method);
-        boolean methodImported = symbolTable.getImports().contains(symbolTable.getSuper()) &&
-                variableType.getName().equals(symbolTable.getClassName());
+        boolean methodImported = symbolTable.getImports().contains(symbolTable.getSuper());
         if (!methodInClass && !methodImported) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
@@ -143,11 +144,12 @@ public class TypeCheckVisitor extends AnalysisVisitor {
             ));
         }
         // Method arguments must be of the correct type
-        List<JmmNode> arguments = callNode.getChildren(PARAM);
+        List<JmmNode> arguments = callNode.getChildren(EXPR).subList(1, callNode.getChildren(EXPR).size());
         List<Symbol> params = symbolTable.getParameters(method);
         for (int i = 0; i < arguments.size(); i++) {
-            if (areDifferentTypes(getType(arguments.get(i).getChild(0)), params.get(i).getType()) ||
-                arguments.size() != params.size()) {
+            var varType = getVariableType(arguments.get(i).get("name"), currentMethod, symbolTable);
+            if (areDifferentTypes(varType, params.get(i).getType()) ||
+                    arguments.size() != params.size()) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         callNode,

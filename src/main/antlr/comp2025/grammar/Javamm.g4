@@ -65,7 +65,7 @@ expr
     | left=expr op='||' right=expr                #BinaryExpr // TypeCheckVisitor
     | array=expr '[' index=expr ']'               #ArrayAccess // TypeCheckVisitor
     | array=expr '.' 'length'                     #ArrayLength
-    | object=expr '.' method=ID '(' (param ( ',' param )* )? ')'  #MethodCall
+    | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
     | 'new' 'int' '[' size=expr ']'               #NewIntArray  // TypeCheckVisitor
     | 'new' name=ID '(' ')'                       #NewObject
     | '(' inner=expr ')'                          #ParenthesizedExpr
