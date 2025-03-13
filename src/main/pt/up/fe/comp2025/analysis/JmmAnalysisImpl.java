@@ -32,8 +32,8 @@ public class JmmAnalysisImpl implements JmmAnalysis {
         return List.of(
                 new UndeclaredVariable(),
                 new StatementVisitor(),
-                new TypeCheckVisitor()
-                //new ReturnVisitor()
+                new TypeCheckVisitor(),
+                new ReturnVisitor()
         );
     }
 
