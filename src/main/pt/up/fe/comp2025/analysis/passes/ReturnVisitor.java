@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.Kind.EXPR;
+import static pt.up.fe.comp2025.ast.TypeUtils.getExpressionType;
 
 public class ReturnVisitor extends AnalysisVisitor {
 
@@ -25,16 +26,29 @@ public class ReturnVisitor extends AnalysisVisitor {
         Type expectedReturn = symbolTable.getReturnType(currentMethod);
         List<JmmNode> exprs = method.getChildren(EXPR);
         if (!exprs.isEmpty()) {
-            String calledMethod = exprs.getFirst().get("method");
-            if (Objects.equals(exprs.getFirst().getKind(), "MethodCall")) {
-                Type currentReturn = symbolTable.getReturnType(calledMethod);
-                if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
-                    addReport(ReportUtils.buildErrorReport(
-                            Stage.SEMANTIC,
-                            method,
-                            "Return type of method '" + method + "' is not equal to '" + expectedReturn.getName() + "'"
-                    ));
-                }
+            JmmNode expr = exprs.getFirst();
+            System.out.println("Expr: " + expr);
+            Type currentReturn;
+            switch (expr.getKind()) {
+                case "MethodCall":
+                    String calledMethod = exprs.getFirst().get("method");
+                    currentReturn = symbolTable.getReturnType(calledMethod);
+                    if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
+                        addReport(ReportUtils.buildErrorReport(
+                                Stage.SEMANTIC,
+                                method,
+                                "Return type of method '" + method + "' is not '" + expectedReturn.getName() + "'"
+                        ));
+                    }
+                case "VarRefExpr":
+                    currentReturn = getExpressionType(expr, currentMethod, symbolTable);
+                    if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
+                        addReport(ReportUtils.buildErrorReport(
+                                Stage.SEMANTIC,
+                                method,
+                                "Return type of method '" + method + "' is not '" + expectedReturn.getName() + "'"
+                        ));
+                    }
             }
         }
         return null;
