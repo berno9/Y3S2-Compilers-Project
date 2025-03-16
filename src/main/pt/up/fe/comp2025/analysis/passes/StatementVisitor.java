@@ -55,19 +55,39 @@ public class StatementVisitor extends AnalysisVisitor {
         // Get right hand side type
         Type exprType = getExpressionType(expression, currentMethod, symbolTable);
 
-        boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
-                Objects.equals(variableType.getName(), symbolTable.getSuper());
+        if (expression.getKind().equals("ArrayInitializer")) {
+            // Reject if assigned to a non-array variable (e.g., `int a = [10, 20];`)
+            if (!variableType.isArray()) {
+                addReport(ReportUtils.buildErrorReport(
+                        Stage.SEMANTIC,
+                        assignStmtNode,
+                        "Type Mismatch: Cannot assign an array initializer to a non-array variable '" + variable + "'."
+                ));
+                return null;
+            }
+        }
 
-        boolean importRule = symbolTable.getImports().contains(exprType.getName());
 
         // Both sides must be of the same type
-        if (areDifferentTypes(variableType, exprType) && !extendsRule && !importRule) {
+        //Allow assigning `int[]` from varargs to `int` if indexing is present
+        if (exprType.isArray() && Objects.equals(variableType.getName(), exprType.getName()) && !variableType.isArray()) {
+            return null; //Allow `int[]` from varargs to be assigned when indexed
+        }
+
+        boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
+                Objects.equals(variableType.getName(), symbolTable.getSuper());
+        boolean importRule = symbolTable.getImports().contains(exprType.getName());
+
+        //Allow assignment if types match, if superclass relationship exists, or if imported
+        if (!Objects.equals(variableType.getName(), exprType.getName()) && !extendsRule && !importRule) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignStmtNode,
                     "Assignment of '" + variable + "' is not of type '" + exprType + "'"
             ));
         }
+
+
         return null;
     }
 }

@@ -6,6 +6,7 @@ import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -79,8 +80,32 @@ public class TypeUtils {
                 if (areDifferentTypes(leftType, rightType)) {
                     return new Type("wrong", false);
                 }
-            case "NewIntArray", "ArrayInitializer":
-                return new Type("int", true);
+            case "ArrayInitializer":
+                return new Type("int", true); //Recognizes arrays
+            case "NewIntArray":
+                Type sizeType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
+
+                //Ensure the size is an integer
+                if (!Objects.equals(sizeType.getName(), "int") || sizeType.isArray()) {
+                    return new Type("wrong", false);
+                }
+
+                return new Type("int", true); //Correctly recognizes new int[]
+            case "MethodCall":
+                String methodName = exprNode.get("method");
+                Type returnType = symbolTable.getReturnType(methodName);
+                List<Symbol> params = symbolTable.getParameters(methodName);
+
+                //Handle varargs properly.
+                if (params != null && !params.isEmpty()) {
+                    Type lastParamType = params.get(params.size() - 1).getType();
+                    if (lastParamType.isArray()) {
+                        return new Type(lastParamType.getName(), true); //Return an array type for varargs.
+                    }
+                }
+
+                return returnType != null ? returnType : new Type("wrong", false); //Fallback for unknown return type.
+
             case "IntegerLiteral":
                 return new Type("int", false);
             case "Boolean":
