@@ -13,7 +13,6 @@ import pt.up.fe.comp2025.utils.ReportUtils;
 import java.util.List;
 import java.util.Objects;
 
-import static pt.up.fe.comp2025.ast.Kind.EXPR;
 import static pt.up.fe.comp2025.ast.Kind.PARAM;
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
@@ -122,44 +121,85 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
-        // check whether object is itself
         Type variableType = getExpressionType(callNode.getChild(0), currentMethod, symbolTable);
-        if (!Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
-                !symbolTable.getImports().contains(variableType.getName())) {
+
+        if (variableType == null) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
-                    "Tried to call a method on a non-declared object: " + variableType.getName()
+                    "Tried to call a method on an unknown type."
             ));
+            return null;
         }
-        // method must be of class or imported
+
         String method = callNode.get("method");
+
+        // Check if method exists in class, superclass, or imports
         boolean methodInClass = symbolTable.getMethods().contains(method);
-        boolean methodImported = symbolTable.getImports().contains(symbolTable.getSuper());
-        if (!methodInClass && !methodImported) {
+        boolean methodInSuper = symbolTable.getSuper() != null && !symbolTable.getSuper().isEmpty();
+        boolean methodImported = isMethodImported(variableType.getName(), method, symbolTable);
+
+        //If method is assumed to exist in an import, SKIP checking parameters
+        if (methodImported || methodInSuper) {
+            System.out.println("Assumed arguments for imported method '" + method + "' are correct.");
+            return null; // 🔹 Assume method exists, do not check arguments
+        }
+
+        if (!methodInClass) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
                     "Tried to call a method that does not exist: " + method
             ));
         }
-        // Method arguments must be of the correct type
-        List<JmmNode> arguments = callNode.getChildren(EXPR).subList(1, callNode.getChildren(EXPR).size());
+
+        //Ensure correct number of parameters (Only for methods in class)
+        List<JmmNode> arguments = callNode.getChildren(PARAM);
         List<Symbol> params = symbolTable.getParameters(method);
+
+        if (params == null) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    callNode,
+                    "Cannot validate arguments for method: " + method
+            ));
+            return null;
+        }
+
+        boolean hasVarargs = params.get(params.size() - 1).getType().isArray();
+        int requiredParams = hasVarargs ? params.size() - 1 : params.size();
+
+        // allow varargs to take extra arguments
+        if (!hasVarargs && arguments.size() != params.size()) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    callNode,
+                    "Incorrect number of arguments for method: " + method +
+                            ". Expected " + params.size() + ", Found " + arguments.size()
+            ));
+        }
+
+
+        //Ensure correct argument types
         for (int i = 0; i < arguments.size(); i++) {
-            var varType = getVariableType(arguments.get(i).get("name"), currentMethod, symbolTable);
-            if (areDifferentTypes(varType, params.get(i).getType()) ||
-                    arguments.size() != params.size()) {
+            Type argType = getExpressionType(arguments.get(i), currentMethod, symbolTable);
+            Type expectedType = params.get(i).getType();
+
+            if (argType == null || areDifferentTypes(argType, expectedType)) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         callNode,
-                        "Called arguments do not match expected parameters: " + method
+                        "Type mismatch in argument " + (i + 1) + " for method " + method +
+                                ". Expected: " + expectedType.getName() + ", Found: " +
+                                (argType != null ? argType.getName() : "unknown")
                 ));
-                break;
             }
         }
+
         return null;
     }
+
+
 
     private Void checkNewArrayExpr(JmmNode newExprNode, SymbolTable symbolTable) {
         Type sizeExprType = getExpressionType(newExprNode.getChild(0), currentMethod, symbolTable);
@@ -187,4 +227,11 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
         return null;
     }
+
+    private boolean isMethodImported(String objectClass, String method, SymbolTable symbolTable) {
+        return symbolTable.getImports().stream()
+                .anyMatch(importedClass -> importedClass.equals(objectClass));
+    }
+
+
 }

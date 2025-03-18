@@ -25,34 +25,46 @@ public class ReturnVisitor extends AnalysisVisitor {
         String currentMethod = method.get("funcName");
         Type expectedReturn = symbolTable.getReturnType(currentMethod);
         List<JmmNode> exprs = method.getChildren(EXPR);
+
         if (!exprs.isEmpty()) {
             JmmNode expr = exprs.getFirst();
             System.out.println("Expr: " + expr);
-            Type currentReturn;
+            Type currentReturn = null; // Ensure we always initialize this
+
             switch (expr.getKind()) {
                 case "MethodCall":
-                    String calledMethod = exprs.getFirst().get("method");
+                    String calledMethod = expr.get("method");
                     currentReturn = symbolTable.getReturnType(calledMethod);
+                    if (currentReturn == null) {
+                        System.out.println("⚠️ Method '" + calledMethod + "' has no return type. Assuming 'int'.");
+                        currentReturn = new Type("int", false);
+                    }
+
                     if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
                         addReport(ReportUtils.buildErrorReport(
                                 Stage.SEMANTIC,
                                 method,
-                                "Return type of method '" + method + "' is not '" + expectedReturn.getName() + "'"
+                                "Return type of method '" + currentMethod + "' is not '" + expectedReturn.getName() + "'"
                         ));
                     }
+                    break;
+
                 case "VarRefExpr":
                     currentReturn = getExpressionType(expr, currentMethod, symbolTable);
+
                     if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
                         addReport(ReportUtils.buildErrorReport(
                                 Stage.SEMANTIC,
                                 method,
-                                "Return type of method '" + method + "' is not '" + expectedReturn.getName() + "'"
+                                "Return type of method '" + currentMethod + "' is not '" + expectedReturn.getName() + "'"
                         ));
                     }
+                    break;
             }
         }
         return null;
     }
+
 
 
 }

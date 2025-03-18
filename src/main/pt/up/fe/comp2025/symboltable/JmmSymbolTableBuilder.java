@@ -46,7 +46,7 @@ public class JmmSymbolTableBuilder {
 
         var fields = buildFields(classDecl);
         var methods = buildMethods(classDecl);
-        var returnTypes = buildReturnTypes(classDecl);
+        var returnTypes = buildReturnTypes(classDecl, className);
         var params = buildParams(classDecl);
         var locals = buildLocals(classDecl);
 
@@ -77,23 +77,36 @@ public class JmmSymbolTableBuilder {
 
     private List<Symbol> buildFields(JmmNode classDecl) {
         List<Symbol> fields = new ArrayList<>();
-
         for (var field : classDecl.getChildren(VAR_DECL)) {
             String fieldName = field.get("fieldName");
             Type fieldType = TypeUtils.getType(field.getChild(0));
+
+            //Ensure correct handling of user-defined types
+            if (field.getChild(0).getKind().equals("UserDefinedType")) {
+                fieldType = new Type(field.getChild(0).get("baseType"), false);
+            }
 
             fields.add(new Symbol(fieldType, fieldName));
         }
         return fields;
     }
 
+
+
     private List<String> buildMethods(JmmNode classDecl) {
-        return classDecl.getChildren(METHOD_DECL).stream()
-                .map(method -> method.get("funcName"))
-                .toList();
+        List<String> methods = new ArrayList<>();
+        for (var method : classDecl.getChildren(METHOD_DECL)) {
+            String methodName = method.get("funcName");
+
+            //Include main() since it's a valid method
+            methods.add(methodName);
+        }
+        return methods;
     }
 
-    private Map<String, Type> buildReturnTypes(JmmNode classDecl) {
+
+
+    private Map<String, Type> buildReturnTypes(JmmNode classDecl, String className) {
         Map<String, Type> map = new HashMap<>();
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
@@ -101,15 +114,24 @@ public class JmmSymbolTableBuilder {
             Type returnType;
             List<JmmNode> children = method.getChildren();
             Set<String> typeKinds = Set.of("Type", "VarArgsType", "BooleanType", "ArrayType", "UserDefinedType");
+
             if (!children.isEmpty() && typeKinds.contains(children.getFirst().getKind())) {
                 returnType = TypeUtils.getType(children.getFirst());
+
+                //Ensure user-defined return types (like MethodsAndFields) are handled properly
+                if (returnType.getName().equals(className)) {
+                    returnType = new Type(className, false);
+                }
             } else {
                 returnType = new Type("void", false); // Default return type for 'main'
             }
+
             map.put(funcName, returnType);
         }
         return map;
     }
+
+
 
 
     private Map<String, List<Symbol>> buildParams(JmmNode classDecl) {
@@ -118,14 +140,26 @@ public class JmmSymbolTableBuilder {
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("funcName");
             var params = method.getChildren(PARAM).stream()
-                    .map(param -> new Symbol(TypeUtils.getType(param.getChild(0)), param.get("paramName")))
+                    .map(param -> {
+                        Type type = TypeUtils.getType(param.getChild(0));
+                        boolean isVarArgs = param.getChild(0).getKind().equals("VarArgsType");
+
+                        //Ensure user-defined types are correctly stored
+                        if (param.getChild(0).getKind().equals("UserDefinedType")) {
+                            type = new Type(param.getChild(0).get("baseType"), false);
+                        }
+
+                        return new Symbol(new Type(type.getName(), isVarArgs || type.isArray()), param.get("paramName"));
+                    })
                     .toList();
+
 
             map.put(name, params);
         }
 
         return map;
     }
+
 
     private Map<String, List<Symbol>> buildLocals(JmmNode classDecl) {
 
