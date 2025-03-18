@@ -13,6 +13,7 @@ import pt.up.fe.comp2025.utils.ReportUtils;
 import java.util.List;
 import java.util.Objects;
 
+import static pt.up.fe.comp2025.ast.Kind.EXPR;
 import static pt.up.fe.comp2025.ast.Kind.PARAM;
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
@@ -102,8 +103,9 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         if (arrayType == null || indexType == null) {
             throw new RuntimeException("Type not handled in getExpressionType.");
         }
-        // check whether it is of int array type
-        if (!Objects.equals(arrayType.getName(), "int") || !arrayType.isArray()) {
+        // check whether it is of int array type or varArgs
+        if (!(Objects.equals(arrayType.getName(), "int") && arrayType.isArray()) &&
+                !Objects.equals(arrayType.getName(), "varArgs")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     exprNode,
@@ -121,85 +123,82 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
+        // check whether object is itself or is imported
         Type variableType = getExpressionType(callNode.getChild(0), currentMethod, symbolTable);
-
-        if (variableType == null) {
+        if (!(Objects.equals(variableType.getName(), symbolTable.getClassName()) ||
+                Objects.equals(variableType.getName(), "this")) &&
+                !symbolTable.getImports().contains(variableType.getName())) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
-                    "Tried to call a method on an unknown type."
+                    "Tried to call a method on a non-declared object: " + variableType.getName()
             ));
+        }
+        // method must be of class or imported
+        String method = callNode.get("method");
+        boolean methodInClass = symbolTable.getMethods().contains(method);
+        // method works if variable is imported
+        if(symbolTable.getImports().contains(variableType.getName()) && !methodInClass) {
             return null;
         }
-
-        String method = callNode.get("method");
-
-        // Check if method exists in class, superclass, or imports
-        boolean methodInClass = symbolTable.getMethods().contains(method);
-        boolean methodInSuper = symbolTable.getSuper() != null && !symbolTable.getSuper().isEmpty();
-        boolean methodImported = isMethodImported(variableType.getName(), method, symbolTable);
-
-        //If method is assumed to exist in an import, SKIP checking parameters
-        if (methodImported || methodInSuper) {
-            System.out.println("Assumed arguments for imported method '" + method + "' are correct.");
-            return null; // 🔹 Assume method exists, do not check arguments
-        }
-
-        if (!methodInClass) {
+        boolean methodImported = symbolTable.getImports().contains(symbolTable.getSuper());
+        if (!methodInClass && !methodImported) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
                     "Tried to call a method that does not exist: " + method
             ));
         }
-
-        //Ensure correct number of parameters (Only for methods in class)
-        List<JmmNode> arguments = callNode.getChildren(PARAM);
+        // Method arguments must be of the correct type and correct length (according to varArgs)
+        List<JmmNode> arguments = callNode.getChildren(EXPR).subList(1, callNode.getChildren(EXPR).size());
+        System.out.println("Arguments: " + arguments);
         List<Symbol> params = symbolTable.getParameters(method);
-
-        if (params == null) {
+        System.out.println("Parameters: " + params);
+        if (arguments.isEmpty() && params != null || params == null && !arguments.isEmpty()) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
-                    "Cannot validate arguments for method: " + method
+                    "Different number of arguments: " + arguments.size()
             ));
             return null;
         }
-
-        boolean hasVarargs = params.get(params.size() - 1).getType().isArray();
-        int requiredParams = hasVarargs ? params.size() - 1 : params.size();
-
-        // allow varargs to take extra arguments
-        if (!hasVarargs && arguments.size() != params.size()) {
+        else if (arguments.isEmpty()) { // both don't have arguments
+            return null;
+        }
+        boolean cond1 = Objects.equals(params.getLast().getType().getName(), "varArgs") &&
+                arguments.size() < params.size();
+        boolean cond2 = !Objects.equals(params.getLast().getType().getName(), "varArgs") &&
+                arguments.size() != params.size();
+        if (cond1 || cond2) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
-                    "Incorrect number of arguments for method: " + method +
-                            ". Expected " + params.size() + ", Found " + arguments.size()
+                    "Not enough arguments for method: " + method
             ));
         }
-
-
-        //Ensure correct argument types
-        for (int i = 0; i < arguments.size(); i++) {
-            Type argType = getExpressionType(arguments.get(i), currentMethod, symbolTable);
-            Type expectedType = params.get(i).getType();
-
-            if (argType == null || areDifferentTypes(argType, expectedType)) {
+        // check whether varArgs is correct
+        int j = 0;
+        for (JmmNode argument : arguments) { // arguments can be variables, integers, ...
+            var varType = getExpressionType(argument, currentMethod, symbolTable);
+            boolean condTrue1 = areDifferentTypes(varType, params.get(j).getType()) &&
+                    params.get(j).getType().getName().equals("varArgs") && j == params.size() - 1 &&
+                    varType.getName().equals("int");
+            boolean condTrue2 = !areDifferentTypes(varType, params.get(j).getType());
+            if (condTrue1) {
+                continue;
+            } else if (condTrue2) {
+                j++;
+            } else {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         callNode,
-                        "Type mismatch in argument " + (i + 1) + " for method " + method +
-                                ". Expected: " + expectedType.getName() + ", Found: " +
-                                (argType != null ? argType.getName() : "unknown")
+                        "Called arguments do not match expected parameters: " + method
                 ));
+                break;
             }
         }
-
         return null;
     }
-
-
 
     private Void checkNewArrayExpr(JmmNode newExprNode, SymbolTable symbolTable) {
         Type sizeExprType = getExpressionType(newExprNode.getChild(0), currentMethod, symbolTable);
@@ -227,11 +226,4 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
         return null;
     }
-
-    private boolean isMethodImported(String objectClass, String method, SymbolTable symbolTable) {
-        return symbolTable.getImports().stream()
-                .anyMatch(importedClass -> importedClass.equals(objectClass));
-    }
-
-
 }

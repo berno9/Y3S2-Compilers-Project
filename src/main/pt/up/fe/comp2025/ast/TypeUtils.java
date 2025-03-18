@@ -6,7 +6,6 @@ import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -32,7 +31,7 @@ public class TypeUtils {
         boolean isVarArgs = typeNode.getBoolean("isVarArgs", false);
 
         if (isVarArgs) {
-            return new Type(type, false);
+            return new Type("varArgs", false);
         }
         return new Type(type, isArray);
     }
@@ -73,6 +72,7 @@ public class TypeUtils {
      *
      */
     public static Type getExpressionType(JmmNode exprNode, String currentMethod, SymbolTable symbolTable) {
+        System.out.println("ExpressionType: " + exprNode.getKind());
         switch (exprNode.getKind()) {
             case "BinaryExpr": // just recurse further down
                 Type leftType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
@@ -80,45 +80,28 @@ public class TypeUtils {
                 if (areDifferentTypes(leftType, rightType)) {
                     return new Type("wrong", false);
                 }
-            case "ArrayInitializer":
-                return new Type("int", true); //Recognizes arrays
-            case "NewIntArray":
-                Type sizeType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
-
-                //Ensure the size is an integer
-                if (!Objects.equals(sizeType.getName(), "int") || sizeType.isArray()) {
-                    return new Type("wrong", false);
-                }
-
-                return new Type("int", true); //Correctly recognizes new int[]
+                break;
             case "MethodCall":
-                String methodName = exprNode.get("method");
-                Type returnType = symbolTable.getReturnType(methodName);
-                List<Symbol> params = symbolTable.getParameters(methodName);
-
-                //Handle varargs properly.
-                if (params != null && !params.isEmpty()) {
-                    Type lastParamType = params.get(params.size() - 1).getType();
-                    if (lastParamType.isArray()) {
-                        return new Type(lastParamType.getName(), true); //Return an array type for varargs.
-                    }
-                }
-
-                return returnType != null ? returnType : new Type("wrong", false); //Fallback for unknown return type.
-
+                Type methodType = symbolTable.getReturnType(exprNode.get("method"));
+                return Objects.requireNonNullElseGet(methodType, () -> new Type("wrong", false));
+            case "NewIntArray", "ArrayInitializer":
+                return new Type("int", true);
             case "IntegerLiteral":
                 return new Type("int", false);
             case "Boolean":
                 return new Type("boolean", false);
             case "NewObject", "VarRefExpr":
                 return getVariableType(exprNode.get("name"), currentMethod, symbolTable);
+            case "ThisExpr":
+                return new Type("this", false);
             default:
                 return new Type("wrong", false);
         }
-        //return null;
+        return new Type("wrong", false);
     }
 
     // Retrieves variable type, which can be:
+    // a global field
     // a parameter
     // a local field
     // class or superclass
