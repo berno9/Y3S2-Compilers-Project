@@ -48,32 +48,32 @@ type locals[boolean isArray=false, boolean isVarArgs=false]
 
 stmt
     : '{' stmt* '}'                         #BlockStmt
-    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStmt // TypeCheckVisitor
-    | 'while' '(' condition=expr ')' body=stmt         #WhileStmt                // TypeCheckVisitor
+    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStmt
+    | 'while' '(' condition=expr ')' body=stmt         #WhileStmt
     | expr ';'                                         #ExpressionStmt
-    | variable=ID '=' value=expr ';'                   #AssignStmt    // TypeCheckVisitor
+    | variable=ID '=' value=expr ';'                   #AssignStmt
     | array=ID '[' index=expr ']' '=' value=expr ';'   #ArrayAssign
     ;
 
 
 expr
-    : op='!' expr                                 #Negation // TypeCheckVisitor
-    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr // TypeCheckVisitor
-    | left=expr op=('+' | '-') right=expr         #BinaryExpr // TypeCheckVisitor
-    | left=expr op=('<' | '>') right=expr         #BinaryExpr // TypeCheckVisitor
-    | left=expr op='&&' right=expr                #BinaryExpr // TypeCheckVisitor
-    | left=expr op='||' right=expr                #BinaryExpr // TypeCheckVisitor
-    | array=expr '[' index=expr ']'               #ArrayAccess // TypeCheckVisitor
+    : op='!' expr                                 #Negation
+    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
+    | left=expr op=('+' | '-') right=expr         #BinaryExpr
+    | left=expr op=('<' | '>') right=expr         #BinaryExpr
+    | left=expr op='&&' right=expr                #BinaryExpr
+    | left=expr op='||' right=expr                #BinaryExpr
+    | array=expr '[' index=expr ']'               #ArrayAccess
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
-    | 'new' 'int' '[' size=expr ']'               #NewIntArray  // TypeCheckVisitor
+    | 'new' 'int' '[' size=expr ']'               #NewIntArray
     | 'new' name=ID '(' ')'                       #NewObject
     | '(' inner=expr ')'                          #ParenthesizedExpr
-    | '[' (expr (',' expr)*)? ']'                 #ArrayInitializer // TypeCheckVisitor
-    | value=INTEGER                               #IntegerLiteral  // TypeCheckVisitor
+    | '[' (expr (',' expr)*)? ']'                 #ArrayInitializer
+    | value=INTEGER                               #IntegerLiteral
     | 'true'                                      #Boolean
     | 'false'                                     #Boolean
-    | name=ID                                     #VarRefExpr  // TypeCheckVisitor
+    | name=ID                                     #VarRefExpr
     | 'this'                                      #ThisExpr
     ;
 

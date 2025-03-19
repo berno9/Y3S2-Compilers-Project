@@ -70,7 +70,7 @@ public class JmmSymbolTableBuilder {
         try {
             superClassName = classDecl.getChild(0).get("superClassName");
         } catch (Exception e) {
-            System.out.println("[ERROR] " + e.getMessage());
+            System.out.println("[WARNING] " + e.getMessage());
         }
         return superClassName;
     }

@@ -42,9 +42,6 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
     private Void checkNegation(JmmNode negExprNode, SymbolTable symbolTable) {
         Type type = getExpressionType(negExprNode.getChild(0),currentMethod, symbolTable);
-        if (type == null) {
-            throw new RuntimeException("Type not handled in getExpressionType.");
-        }
         if (!Objects.equals(type.getName(), "boolean")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
@@ -59,10 +56,6 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         String op = exprNode.get("op");
         Type left = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
         Type right = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
-
-        if (left == null || right == null) {
-            throw new RuntimeException("Type not handled in getExpressionType.");
-        }
 
         String leftName = left.getName();
         String rightName = right.getName();
@@ -100,9 +93,6 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable); // VarRefExpr (int, true)
         Type indexType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable); // (int, false)
 
-        if (arrayType == null || indexType == null) {
-            throw new RuntimeException("Type not handled in getExpressionType.");
-        }
         // check whether it is of int array type or varArgs
         if (!(Objects.equals(arrayType.getName(), "int") && arrayType.isArray()) &&
                 !Objects.equals(arrayType.getName(), "varArgs")) {
@@ -151,9 +141,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
         // Method arguments must be of the correct type and correct length (according to varArgs)
         List<JmmNode> arguments = callNode.getChildren(EXPR).subList(1, callNode.getChildren(EXPR).size());
-        System.out.println("Arguments: " + arguments);
         List<Symbol> params = symbolTable.getParameters(method);
-        System.out.println("Parameters: " + params);
         if (arguments.isEmpty() && params != null || params == null && !arguments.isEmpty()) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,

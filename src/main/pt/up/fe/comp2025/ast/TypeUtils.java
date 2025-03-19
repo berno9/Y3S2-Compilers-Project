@@ -72,7 +72,6 @@ public class TypeUtils {
      *
      */
     public static Type getExpressionType(JmmNode exprNode, String currentMethod, SymbolTable symbolTable) {
-        System.out.println("ExpressionType: " + exprNode.getKind());
         switch (exprNode.getKind()) {
             case "BinaryExpr": // just recurse further down
                 Type leftType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
@@ -86,7 +85,7 @@ public class TypeUtils {
                 return Objects.requireNonNullElseGet(methodType, () -> new Type("wrong", false));
             case "NewIntArray", "ArrayInitializer":
                 return new Type("int", true);
-            case "IntegerLiteral":
+            case "IntegerLiteral", "ArrayAccess", "ArrayLength":
                 return new Type("int", false);
             case "Boolean":
                 return new Type("boolean", false);

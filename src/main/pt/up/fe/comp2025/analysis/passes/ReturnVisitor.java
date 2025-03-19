@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.Kind.EXPR;
+import static pt.up.fe.comp2025.ast.TypeUtils.areDifferentTypes;
 import static pt.up.fe.comp2025.ast.TypeUtils.getExpressionType;
 
 public class ReturnVisitor extends AnalysisVisitor {
@@ -47,9 +48,9 @@ public class ReturnVisitor extends AnalysisVisitor {
                                 "Return type of method '" + method + "' is not '" + expectedReturn.getName() + "'"
                         ));
                     }
-                case "VarRefExpr":
+                default:
                     currentReturn = getExpressionType(expr, currentMethod, symbolTable);
-                    if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
+                    if (areDifferentTypes(currentReturn, expectedReturn)) {
                         addReport(ReportUtils.buildErrorReport(
                                 Stage.SEMANTIC,
                                 method,
