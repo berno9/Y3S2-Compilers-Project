@@ -24,6 +24,7 @@ public class StatementVisitor extends AnalysisVisitor {
         addVisit(Kind.IF_ELSE_STMT, this::checkConditionStmt);
         addVisit(Kind.WHILE_STMT, this::checkConditionStmt);
         addVisit(Kind.ASSIGN_STMT, this::checkAssignment);
+        addVisit(Kind.ARRAY_ASSIGN, this::checkArrayAssignment);
     }
 
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
@@ -69,5 +70,22 @@ public class StatementVisitor extends AnalysisVisitor {
             ));
         }
         return null;
+    }
+    private Void checkArrayAssignment(JmmNode assignmentNode, SymbolTable symbolTable) {
+        Type variableType = getVariableType(assignmentNode.get("array"), currentMethod, symbolTable);
+        Type indexType = getExpressionType(assignmentNode.getChild(0), currentMethod, symbolTable);
+        Type exprType = getExpressionType(assignmentNode.getChild(1), currentMethod, symbolTable);
+
+        if(!(variableType.getName().equals("int") && variableType.isArray()) ||
+            !(indexType.getName().equals("int") && !indexType.isArray()) ||
+            !(exprType.getName().equals("int") && !exprType.isArray())) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    assignmentNode,
+                    "Element of array not accessed properly."
+            ));
+        }
+        return null;
+
     }
 }

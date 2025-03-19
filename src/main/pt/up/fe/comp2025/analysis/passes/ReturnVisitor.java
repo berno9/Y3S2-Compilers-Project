@@ -50,6 +50,7 @@ public class ReturnVisitor extends AnalysisVisitor {
                     }
                 default:
                     currentReturn = getExpressionType(expr, currentMethod, symbolTable);
+                    System.out.println("Return expected: " + expectedReturn + "Current return: " + currentReturn );
                     if (areDifferentTypes(currentReturn, expectedReturn)) {
                         addReport(ReportUtils.buildErrorReport(
                                 Stage.SEMANTIC,

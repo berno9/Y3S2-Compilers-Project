@@ -68,7 +68,9 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
 
         if (List.of("+", "-", "*", "/", "<", ">").contains(op)) {
-            boolean errorInt = Objects.equals(leftName, "int") && !Objects.equals(rightName, "int") || Objects.equals(rightName, "int") && !Objects.equals(leftName, "int");
+            boolean errorInt = Objects.equals(leftName, "int") && !Objects.equals(rightName, "int") ||
+                    Objects.equals(rightName, "int") && !Objects.equals(leftName, "int") ||
+                    !Objects.equals(leftName, "int") && !Objects.equals(rightName, "int");
             //boolean errorString = Objects.equals(leftName, "String") && !Objects.equals(rightName, "String") || Objects.equals(rightName, "String") && !Objects.equals(leftName, "String");
             if (errorInt) {
                 addReport(ReportUtils.buildErrorReport(

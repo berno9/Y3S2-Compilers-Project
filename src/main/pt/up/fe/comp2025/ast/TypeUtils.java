@@ -77,12 +77,15 @@ public class TypeUtils {
                 Type leftType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
                 Type rightType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
                 if (areDifferentTypes(leftType, rightType)) {
+
                     return new Type("wrong", false);
                 }
-                break;
+                return leftType;
             case "MethodCall":
                 Type methodType = symbolTable.getReturnType(exprNode.get("method"));
                 return Objects.requireNonNullElseGet(methodType, () -> new Type("wrong", false));
+            case "ParenthesizedExpr": //Just recurse down
+                return getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
             case "NewIntArray", "ArrayInitializer":
                 return new Type("int", true);
             case "IntegerLiteral", "ArrayAccess", "ArrayLength":
@@ -96,7 +99,7 @@ public class TypeUtils {
             default:
                 return new Type("wrong", false);
         }
-        return new Type("wrong", false);
+        //return new Type("wrong", false);
     }
 
     // Retrieves variable type, which can be:

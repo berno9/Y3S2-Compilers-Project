@@ -60,9 +60,9 @@ expr
     : op='!' expr                                 #Negation
     | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
     | left=expr op=('+' | '-') right=expr         #BinaryExpr
-    | left=expr op=('<' | '>') right=expr         #BinaryExpr
+    | left=expr op=('<' | '>') right=expr         #BinaryExpr //extra
     | left=expr op='&&' right=expr                #BinaryExpr
-    | left=expr op='||' right=expr                #BinaryExpr
+    | left=expr op='||' right=expr                #BinaryExpr //extra
     | array=expr '[' index=expr ']'               #ArrayAccess
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
