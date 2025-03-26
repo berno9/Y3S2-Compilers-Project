@@ -68,10 +68,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
 
         if (List.of("+", "-", "*", "/", "<", ">").contains(op)) {
-            boolean errorInt = Objects.equals(leftName, "int") && !Objects.equals(rightName, "int") ||
-                    Objects.equals(rightName, "int") && !Objects.equals(leftName, "int") ||
-                    !Objects.equals(leftName, "int") && !Objects.equals(rightName, "int");
-            //boolean errorString = Objects.equals(leftName, "String") && !Objects.equals(rightName, "String") || Objects.equals(rightName, "String") && !Objects.equals(leftName, "String");
+            boolean errorInt = !Objects.equals(leftName, "int") || !Objects.equals(rightName, "int");
             if (errorInt) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
@@ -152,7 +149,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
             ));
             return null;
         }
-        else if (arguments.isEmpty()) { // both don't have arguments
+        else if (arguments.isEmpty()) { // neither has arguments
             return null;
         }
         boolean cond1 = Objects.equals(params.getLast().getType().getName(), "varArgs") &&

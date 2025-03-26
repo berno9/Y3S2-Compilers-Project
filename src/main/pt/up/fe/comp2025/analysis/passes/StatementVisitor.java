@@ -34,9 +34,6 @@ public class StatementVisitor extends AnalysisVisitor {
 
     private Void checkConditionStmt(JmmNode stmtNode, SymbolTable symbolTable) {
         Type conditionType = getExpressionType(stmtNode.getChild(0), currentMethod, symbolTable);
-        if (conditionType == null) {
-            throw new RuntimeException("Type not handled in getExpressionType.");
-        }
         if (!Objects.equals(conditionType.getName(), "boolean")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,

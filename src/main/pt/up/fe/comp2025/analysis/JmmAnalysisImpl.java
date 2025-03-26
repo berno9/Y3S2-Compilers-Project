@@ -30,10 +30,11 @@ public class JmmAnalysisImpl implements JmmAnalysis {
      */
     private List<AnalysisVisitor> buildPasses(SymbolTable table) {
         return List.of(
-                new UndeclaredVariable(),
+                //new UndeclaredVariable(),
                 new StatementVisitor(),
                 new TypeCheckVisitor(),
-                new ReturnVisitor()
+                new ReturnVisitor(),
+                new DuplicateVisitor()
         );
     }
 
