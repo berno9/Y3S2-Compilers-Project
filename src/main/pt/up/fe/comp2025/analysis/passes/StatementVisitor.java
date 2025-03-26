@@ -1,6 +1,5 @@
 package pt.up.fe.comp2025.analysis.passes;
 
-import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.JmmNode;
@@ -10,13 +9,12 @@ import pt.up.fe.comp2025.ast.Kind;
 import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp2025.utils.ReportUtils;
 
-import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
 public class StatementVisitor extends AnalysisVisitor {
-    private String currentMethod;
+    TypeUtils typeUtils;
 
     @Override
     protected void buildVisitor() {
@@ -28,15 +26,13 @@ public class StatementVisitor extends AnalysisVisitor {
     }
 
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
-        currentMethod = method.get("funcName");
+        String currentMethod = method.get("funcName");
+        typeUtils = new TypeUtils(currentMethod, symbolTable);
         return null;
     }
 
     private Void checkConditionStmt(JmmNode stmtNode, SymbolTable symbolTable) {
-        Type conditionType = getExpressionType(stmtNode.getChild(0), currentMethod, symbolTable);
-        if (conditionType == null) {
-            throw new RuntimeException("Type not handled in getExpressionType.");
-        }
+        Type conditionType = typeUtils.getExprType(stmtNode.getChild(0));
         if (!Objects.equals(conditionType.getName(), "boolean")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
@@ -52,9 +48,9 @@ public class StatementVisitor extends AnalysisVisitor {
         JmmNode expression = assignStmtNode.getChild(0);
 
         // Get left hand side type
-        Type variableType = getVariableType(variable, currentMethod, symbolTable);
+        Type variableType = typeUtils.getVarType(variable);
         // Get right hand side type
-        Type exprType = getExpressionType(expression, currentMethod, symbolTable);
+        Type exprType = typeUtils.getExprType(expression);
 
         boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
                 Objects.equals(variableType.getName(), symbolTable.getSuper());
@@ -72,9 +68,9 @@ public class StatementVisitor extends AnalysisVisitor {
         return null;
     }
     private Void checkArrayAssignment(JmmNode assignmentNode, SymbolTable symbolTable) {
-        Type variableType = getVariableType(assignmentNode.get("array"), currentMethod, symbolTable);
-        Type indexType = getExpressionType(assignmentNode.getChild(0), currentMethod, symbolTable);
-        Type exprType = getExpressionType(assignmentNode.getChild(1), currentMethod, symbolTable);
+        Type variableType = typeUtils.getVarType(assignmentNode.get("array"));
+        Type indexType = typeUtils.getExprType(assignmentNode.getChild(0));
+        Type exprType = typeUtils.getExprType(assignmentNode.getChild(1));
 
         if(!(variableType.getName().equals("int") && variableType.isArray()) ||
             !(indexType.getName().equals("int") && !indexType.isArray()) ||

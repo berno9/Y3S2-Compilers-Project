@@ -15,10 +15,17 @@ import java.util.Optional;
 public class TypeUtils {
 
 
-    private final JmmSymbolTable table;
+    private final JmmSymbolTable symbolTable;
+    private final String currentMethod;
 
     public TypeUtils(SymbolTable table) {
-        this.table = (JmmSymbolTable) table;
+        this.symbolTable = (JmmSymbolTable) table;
+        currentMethod = null;
+    }
+
+    public TypeUtils(String currentMethod, SymbolTable table) {
+        this.symbolTable = (JmmSymbolTable) table;
+        this.currentMethod = currentMethod;
     }
 
     public static Type newIntType() {
@@ -45,17 +52,6 @@ public class TypeUtils {
         return new Type(name, isArray);
     }
 
-
-    /**
-     * Gets the {@link Type} of an arbitrary expression. For later use.
-     *
-     */
-    public Type getExprType(JmmNode expr) {
-
-        // TODO: Update when there are new types
-        return new Type("int", false);
-    }
-
     /**
      * Returns true if two types are different.
      *
@@ -71,13 +67,12 @@ public class TypeUtils {
      * Gets the {@link Type} of an arbitrary expression in a method.
      *
      */
-    public static Type getExpressionType(JmmNode exprNode, String currentMethod, SymbolTable symbolTable) {
+    public Type getExprType(JmmNode exprNode) {
         switch (exprNode.getKind()) {
             case "BinaryExpr": // just recurse further down
-                Type leftType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
-                Type rightType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
+                Type leftType = getExprType(exprNode.getChild(0));
+                Type rightType = getExprType(exprNode.getChild(1));
                 if (areDifferentTypes(leftType, rightType)) {
-
                     return new Type("wrong", false);
                 }
                 return leftType;
@@ -85,7 +80,7 @@ public class TypeUtils {
                 Type methodType = symbolTable.getReturnType(exprNode.get("method"));
                 return Objects.requireNonNullElseGet(methodType, () -> new Type("wrong", false));
             case "ParenthesizedExpr": //Just recurse down
-                return getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
+                return getExprType(exprNode.getChild(0));
             case "NewIntArray", "ArrayInitializer":
                 return new Type("int", true);
             case "IntegerLiteral", "ArrayAccess", "ArrayLength":
@@ -93,7 +88,7 @@ public class TypeUtils {
             case "Boolean":
                 return new Type("boolean", false);
             case "NewObject", "VarRefExpr":
-                return getVariableType(exprNode.get("name"), currentMethod, symbolTable);
+                return getVarType(exprNode.get("name"));
             case "ThisExpr":
                 return new Type("this", false);
             default:
@@ -102,16 +97,23 @@ public class TypeUtils {
         //return new Type("wrong", false);
     }
 
-    // Retrieves variable type, which can be:
-    // a global field
-    // a parameter
-    // a local field
-    // class or superclass
-    public static Type getVariableType(String variable, String currentMethod, SymbolTable symbolTable) {
-        return symbolTable.getFields().stream()
+    /**
+     * Retrieves variable type, which can be:
+     * a global field
+     * a parameter
+     * a local field
+     * class or superclass object
+     * imported
+     **/
+    public Type getVarType(String variable) {
+        // If inside 'main', do NOT check fields
+        Optional<Type> typeOpt = Objects.equals(currentMethod, "main")
+                ? Optional.empty()
+                : symbolTable.getFields().stream()
                 .filter(field -> field.getName().equals(variable))
                 .map(Symbol::getType)
-                .findFirst()
+                .findFirst();
+        return typeOpt
                 .or(() -> symbolTable.getParameters(currentMethod).stream()
                         .filter(param -> param.getName().equals(variable))
                         .map(Symbol::getType)
@@ -128,8 +130,7 @@ public class TypeUtils {
 
                     if (variable.equals(className)) {
                         return Optional.of(new Type(className, false));
-                    }
-                    else if (variable.equals(superClassName)) {
+                    } else if (variable.equals(superClassName)) {
                         return Optional.of(new Type(superClassName, false));
                     } else {
                         return symbolTable.getImports().stream()
@@ -137,7 +138,6 @@ public class TypeUtils {
                                 .map(imp -> new Type(imp, false))
                                 .findFirst();
                     }
-                    //return Optional.empty();
                 })
                 .orElse(new Type("wrong", false));
     }

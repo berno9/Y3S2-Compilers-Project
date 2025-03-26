@@ -6,6 +6,7 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.report.Stage;
 import pt.up.fe.comp2025.analysis.AnalysisVisitor;
 import pt.up.fe.comp2025.ast.Kind;
+import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp2025.utils.ReportUtils;
 
 import java.util.List;
@@ -13,7 +14,6 @@ import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.Kind.EXPR;
 import static pt.up.fe.comp2025.ast.TypeUtils.areDifferentTypes;
-import static pt.up.fe.comp2025.ast.TypeUtils.getExpressionType;
 
 public class ReturnVisitor extends AnalysisVisitor {
 
@@ -24,6 +24,7 @@ public class ReturnVisitor extends AnalysisVisitor {
 
     private Void checkReturnType(JmmNode method, SymbolTable symbolTable) {
         String currentMethod = method.get("funcName");
+        TypeUtils typeUtils = new TypeUtils(currentMethod, symbolTable);
         Type expectedReturn = symbolTable.getReturnType(currentMethod);
         List<JmmNode> exprs = method.getChildren(EXPR);
         if (!exprs.isEmpty()) {
@@ -33,7 +34,7 @@ public class ReturnVisitor extends AnalysisVisitor {
             switch (expr.getKind()) {
                 case "MethodCall":
                     // method works if variable is imported
-                    Type variableType = getExpressionType(expr.getChild(0), currentMethod, symbolTable);
+                    Type variableType = typeUtils.getExprType(expr.getChild(0));
                     boolean methodInClass = symbolTable.getMethods().contains(expr.get("method"));
                     if(symbolTable.getImports().contains(variableType.getName()) && !methodInClass) {
                         return null;
@@ -49,7 +50,7 @@ public class ReturnVisitor extends AnalysisVisitor {
                         ));
                     }
                 default:
-                    currentReturn = getExpressionType(expr, currentMethod, symbolTable);
+                    currentReturn = typeUtils.getExprType(expr);
                     System.out.println("Return expected: " + expectedReturn + "Current return: " + currentReturn );
                     if (areDifferentTypes(currentReturn, expectedReturn)) {
                         addReport(ReportUtils.buildErrorReport(
