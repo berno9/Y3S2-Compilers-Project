@@ -102,13 +102,18 @@ public class TypeUtils {
      * a global field
      * a parameter
      * a local field
-     * class or superclass
+     * class or superclass object
+     * imported
      **/
     public Type getVarType(String variable) {
-        return symbolTable.getFields().stream()
+        // If inside 'main', do NOT check fields
+        Optional<Type> typeOpt = Objects.equals(currentMethod, "main")
+                ? Optional.empty()
+                : symbolTable.getFields().stream()
                 .filter(field -> field.getName().equals(variable))
                 .map(Symbol::getType)
-                .findFirst()
+                .findFirst();
+        return typeOpt
                 .or(() -> symbolTable.getParameters(currentMethod).stream()
                         .filter(param -> param.getName().equals(variable))
                         .map(Symbol::getType)
@@ -125,8 +130,7 @@ public class TypeUtils {
 
                     if (variable.equals(className)) {
                         return Optional.of(new Type(className, false));
-                    }
-                    else if (variable.equals(superClassName)) {
+                    } else if (variable.equals(superClassName)) {
                         return Optional.of(new Type(superClassName, false));
                     } else {
                         return symbolTable.getImports().stream()
@@ -134,7 +138,6 @@ public class TypeUtils {
                                 .map(imp -> new Type(imp, false))
                                 .findFirst();
                     }
-                    //return Optional.empty();
                 })
                 .orElse(new Type("wrong", false));
     }
