@@ -1,22 +1,16 @@
 package pt.up.fe.comp2025.analysis.passes;
 
-import pt.up.fe.comp.jmm.analysis.table.Symbol;
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
-import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.report.Stage;
 import pt.up.fe.comp2025.analysis.AnalysisVisitor;
-import pt.up.fe.comp2025.ast.Kind;
-import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp2025.utils.ReportUtils;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
 import static pt.up.fe.comp2025.ast.Kind.*;
-import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
 public class DuplicateVisitor extends AnalysisVisitor {
 
@@ -64,7 +58,7 @@ public class DuplicateVisitor extends AnalysisVisitor {
                 break;
             }
         }
-        for (JmmNode local : methodNode.getChildren(VAR_DECL)) { // locals must be distinct from params
+        for (JmmNode local : methodNode.getChildren(VAR_DECL)) { // locals must be distinct from themselves and params
             boolean isField = symbolTable.getFields().stream().anyMatch(f -> f.getName().equals(local.get("fieldName")));
             if (Objects.equals(methodNode.get("funcName"), "main") && isField) {
                 addReport(ReportUtils.buildErrorReport(
@@ -78,7 +72,7 @@ public class DuplicateVisitor extends AnalysisVisitor {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         methodNode,
-                        "Locals variable with same name: " + local.get("fieldName")
+                        "Variable already declared in method parameters or is local: " + local.get("fieldName")
                 ));
                 break;
             }

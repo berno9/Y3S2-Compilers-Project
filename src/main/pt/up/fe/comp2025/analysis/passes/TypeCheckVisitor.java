@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.Kind.EXPR;
-import static pt.up.fe.comp2025.ast.Kind.PARAM;
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
 /**
@@ -22,7 +21,7 @@ import static pt.up.fe.comp2025.ast.TypeUtils.*;
  * **/
 public class TypeCheckVisitor extends AnalysisVisitor {
 
-    private String currentMethod;
+    private TypeUtils typeUtils;
 
     @Override
     public void buildVisitor() {
@@ -36,12 +35,13 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
-        currentMethod = method.get("funcName");
+        String currentMethod = method.get("funcName");
+        typeUtils = new TypeUtils(currentMethod, symbolTable);
         return null;
     }
 
     private Void checkNegation(JmmNode negExprNode, SymbolTable symbolTable) {
-        Type type = getExpressionType(negExprNode.getChild(0),currentMethod, symbolTable);
+        Type type = typeUtils.getExprType(negExprNode.getChild(0));
         if (!Objects.equals(type.getName(), "boolean")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
@@ -54,8 +54,8 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
     private Void checkBinaryExpr(JmmNode exprNode, SymbolTable symbolTable) {
         String op = exprNode.get("op");
-        Type left = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable);
-        Type right = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable);
+        Type left = typeUtils.getExprType(exprNode.getChild(0));
+        Type right = typeUtils.getExprType(exprNode.getChild(1));
 
         String leftName = left.getName();
         String rightName = right.getName();
@@ -89,8 +89,8 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkArrayAccessExpr(JmmNode exprNode, SymbolTable symbolTable) {
-        Type arrayType = getExpressionType(exprNode.getChild(0), currentMethod, symbolTable); // VarRefExpr (int, true)
-        Type indexType = getExpressionType(exprNode.getChild(1), currentMethod, symbolTable); // (int, false)
+        Type arrayType = typeUtils.getExprType(exprNode.getChild(0)); // VarRefExpr (int, true)
+        Type indexType = typeUtils.getExprType(exprNode.getChild(1)); // (int, false)
 
         // check whether it is of int array type or varArgs
         if (!(Objects.equals(arrayType.getName(), "int") && arrayType.isArray()) &&
@@ -113,7 +113,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
         // check whether object is itself or is imported
-        Type variableType = getExpressionType(callNode.getChild(0), currentMethod, symbolTable);
+        Type variableType = typeUtils.getExprType(callNode.getChild(0));
         if (!(Objects.equals(variableType.getName(), symbolTable.getClassName()) ||
                 Objects.equals(variableType.getName(), "this")) &&
                 !symbolTable.getImports().contains(variableType.getName())) {
@@ -166,7 +166,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         // check whether varArgs is correct
         int j = 0;
         for (JmmNode argument : arguments) { // arguments can be variables, integers, ...
-            var varType = getExpressionType(argument, currentMethod, symbolTable);
+            var varType = typeUtils.getExprType(argument);
             boolean condTrue1 = areDifferentTypes(varType, params.get(j).getType()) &&
                     params.get(j).getType().getName().equals("varArgs") && j == params.size() - 1 &&
                     varType.getName().equals("int");
@@ -188,7 +188,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkNewArrayExpr(JmmNode newExprNode, SymbolTable symbolTable) {
-        Type sizeExprType = getExpressionType(newExprNode.getChild(0), currentMethod, symbolTable);
+        Type sizeExprType = typeUtils.getExprType(newExprNode.getChild(0));
 
         if (!sizeExprType.getName().equals("int")) {
             addReport(ReportUtils.buildErrorReport(
@@ -203,7 +203,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     private Void checkArrayInitializerExpr(JmmNode exprNode, SymbolTable symbolTable) {
         boolean allInt = exprNode.getChildren().stream()
                 .allMatch(child ->
-                        getExpressionType(child, currentMethod, symbolTable).getName().equals("int"));
+                        typeUtils.getExprType(child).getName().equals("int"));
         if (!allInt) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
