@@ -54,6 +54,14 @@ public class TypeUtils {
     }
 
     /**
+     * Returns every but the last import from a String of chained imports.
+     */
+    public static String getBeforeLastImport(String str) {
+        int lastDot = str.lastIndexOf(".");
+        return (lastDot == -1) ? "" : str.substring(0, lastDot);
+    }
+
+    /**
      * Returns the last import from a String of chained imports.
      */
     public static String getLastImport(String str) {
@@ -95,7 +103,11 @@ public class TypeUtils {
                 return List.of("+", "-", "*", "/").contains(operator) ? new Type("int", false)
                         : new Type("boolean", false); // '>' and '<' require int operands but return a boolean
             case "MethodCall":
-                if (symbolTable.getImports().contains(getExprType(exprNode.getChild(0)).getName())) {
+                String calleeType = getExprType(exprNode.getChild(0)).getName();
+                boolean isImported = inImports(calleeType);
+                boolean extendsImport = Objects.equals(calleeType, symbolTable.getClassName()) &&
+                        symbolTable.getSuper() != null && inImports(symbolTable.getSuper());
+                if (isImported || extendsImport) {
                     return new Type("import", false); // if variable is of imported type, automatically works
                 }
                 Type methodType = symbolTable.getReturnType(exprNode.get("method"));

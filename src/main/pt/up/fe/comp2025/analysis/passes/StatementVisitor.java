@@ -55,7 +55,7 @@ public class StatementVisitor extends AnalysisVisitor {
         boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
                 Objects.equals(variableType.getName(), symbolTable.getSuper());
 
-        boolean importRule = symbolTable.getImports().contains(exprType.getName()) ||
+        boolean importRule = typeUtils.inImports(exprType.getName()) ||
                 Objects.equals(exprType.getName(), "import");
 
         // Both sides must be of the same type

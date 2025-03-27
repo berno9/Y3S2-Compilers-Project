@@ -55,8 +55,11 @@ public class JmmSymbolTableBuilder {
         return new JmmSymbolTable(className, superClassName, imports, fields, methods, returnTypes, params, locals);
     }
 
-    private Type checkType(JmmNode typeNode) {
-        List<String> validTypes = List.of("int", "boolean", "String", "varArgs");
+    private Type checkType(JmmNode typeNode, boolean isParam) {
+        List<String> validTypes = new ArrayList<>(List.of("int", "boolean", "String"));
+        if (isParam) {
+            validTypes.add("varArgs");
+        }
         Type newType = getType(typeNode);
         boolean lastImport = imports.stream().anyMatch(imp -> getLastImport(imp).equals(newType.getName()));
         if (!validTypes.contains(newType.getName()) &&
@@ -96,7 +99,7 @@ public class JmmSymbolTableBuilder {
 
         for (var field : classDecl.getChildren(VAR_DECL)) {
             String fieldName = field.get("fieldName");
-            Type fieldType = checkType(field.getChild(0));
+            Type fieldType = checkType(field.getChild(0), false);
             fields.add(new Symbol(fieldType, fieldName));
         }
         return fields;
@@ -117,7 +120,7 @@ public class JmmSymbolTableBuilder {
             List<JmmNode> children = method.getChildren();
             Set<String> typeKinds = Set.of("Type", "VarArgsType", "BooleanType", "ArrayType", "UserDefinedType");
             if (!children.isEmpty() && typeKinds.contains(children.getFirst().getKind())) {
-                returnType = checkType(children.getFirst());
+                returnType = checkType(children.getFirst(), false);
             } else {
                 returnType = new Type("void", false); // Default return type for 'main'
             }
@@ -133,7 +136,7 @@ public class JmmSymbolTableBuilder {
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("funcName");
             var params = method.getChildren(PARAM).stream()
-                    .map(param -> new Symbol(checkType(param.getChild(0)), param.get("paramName")))
+                    .map(param -> new Symbol(checkType(param.getChild(0), true), param.get("paramName")))
                     .toList();
 
             map.put(name, params);
@@ -149,7 +152,7 @@ public class JmmSymbolTableBuilder {
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("funcName");
             var locals = method.getChildren(VAR_DECL).stream()
-                    .map(varDecl -> new Symbol(checkType(varDecl.getChild(0)), varDecl.get("fieldName")))
+                    .map(varDecl -> new Symbol(checkType(varDecl.getChild(0), false), varDecl.get("fieldName")))
                     .toList();
 
             map.put(name, locals);

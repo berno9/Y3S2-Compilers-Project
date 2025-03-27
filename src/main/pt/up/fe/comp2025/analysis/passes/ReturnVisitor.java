@@ -35,7 +35,7 @@ public class ReturnVisitor extends AnalysisVisitor {
                     // method works if variable is imported
                     Type variableType = typeUtils.getExprType(expr.getChild(0));
                     boolean methodInClass = symbolTable.getMethods().contains(expr.get("method"));
-                    if(symbolTable.getImports().contains(variableType.getName()) && !methodInClass) {
+                    if (typeUtils.inImports(variableType.getName()) && !methodInClass) {
                         return null;
                     }
                     //expected return type and current must be the same

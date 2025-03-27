@@ -115,7 +115,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         // check whether object is itself or is imported
         Type variableType = typeUtils.getExprType(callNode.getChild(0));
         if (!Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
-                !symbolTable.getImports().contains(variableType.getName())) {
+                !typeUtils.inImports(variableType.getName())) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
@@ -125,11 +125,13 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         // method must be of class or imported
         String method = callNode.get("method");
         boolean methodInClass = symbolTable.getMethods().contains(method);
+        boolean extendsImport = Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
+                symbolTable.getSuper() != null && typeUtils.inImports(symbolTable.getSuper());
         // method works if variable is imported
-        if(symbolTable.getImports().contains(variableType.getName()) && !methodInClass) {
+        if ((typeUtils.inImports(variableType.getName()) || extendsImport) && !methodInClass) {
             return null;
         }
-        boolean methodImported = symbolTable.getImports().contains(symbolTable.getSuper());
+        boolean methodImported = typeUtils.inImports(symbolTable.getSuper());
         if (!methodInClass && !methodImported) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
