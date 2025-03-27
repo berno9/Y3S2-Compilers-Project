@@ -6,6 +6,7 @@ import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.symboltable.JmmSymbolTable;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -53,6 +54,21 @@ public class TypeUtils {
     }
 
     /**
+     * Returns the last import from a String of chained imports.
+     */
+    public static String getLastImport(String str) {
+        int lastDot = str.lastIndexOf(".");
+        return (lastDot == -1) ? str : str.substring(lastDot + 1);
+    }
+
+    /**
+     * Returns true if variable type is found in imports.
+     */
+    public boolean inImports(String variableType) {
+        return symbolTable.getImports().stream().anyMatch(imp -> getLastImport(imp).equals(variableType));
+    }
+
+    /**
      * Returns true if two types are different.
      *
      */
@@ -69,17 +85,22 @@ public class TypeUtils {
      */
     public Type getExprType(JmmNode exprNode) {
         switch (exprNode.getKind()) {
-            case "BinaryExpr": // just recurse further down
+            case "BinaryExpr":
+                String operator = exprNode.get("op");
                 Type leftType = getExprType(exprNode.getChild(0));
                 Type rightType = getExprType(exprNode.getChild(1));
                 if (areDifferentTypes(leftType, rightType)) {
-                    return new Type("wrong", false);
+                    return new Type("wrong1", false);
                 }
-                return leftType;
+                return List.of("+", "-", "*", "/").contains(operator) ? new Type("int", false)
+                        : new Type("boolean", false); // '>' and '<' require int operands but return a boolean
             case "MethodCall":
+                if (symbolTable.getImports().contains(getExprType(exprNode.getChild(0)).getName())) {
+                    return new Type("import", false); // if variable is of imported type, automatically works
+                }
                 Type methodType = symbolTable.getReturnType(exprNode.get("method"));
-                return Objects.requireNonNullElseGet(methodType, () -> new Type("wrong", false));
-            case "ParenthesizedExpr": //Just recurse down
+                return Objects.requireNonNullElseGet(methodType, () -> new Type("wrong2", false));
+            case "ParenthesizedExpr": // Recurse further down
                 return getExprType(exprNode.getChild(0));
             case "NewIntArray", "ArrayInitializer":
                 return new Type("int", true);
@@ -90,9 +111,10 @@ public class TypeUtils {
             case "NewObject", "VarRefExpr":
                 return getVarType(exprNode.get("name"));
             case "ThisExpr":
-                return new Type("this", false);
+                return Objects.equals(currentMethod, "main") ? new Type("wrong33", false)
+                        : new Type(symbolTable.getClassName(), false);
             default:
-                return new Type("wrong", false);
+                return new Type("wrong3", false);
         }
         //return new Type("wrong", false);
     }
@@ -139,7 +161,7 @@ public class TypeUtils {
                                 .findFirst();
                     }
                 })
-                .orElse(new Type("wrong", false));
+                .orElse(new Type("wrong4", false));
     }
 
 }

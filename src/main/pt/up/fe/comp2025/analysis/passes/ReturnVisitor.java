@@ -29,7 +29,6 @@ public class ReturnVisitor extends AnalysisVisitor {
         List<JmmNode> exprs = method.getChildren(EXPR);
         if (!exprs.isEmpty()) {
             JmmNode expr = exprs.getFirst();
-            System.out.println("Expr: " + expr);
             Type currentReturn;
             switch (expr.getKind()) {
                 case "MethodCall":
@@ -51,7 +50,6 @@ public class ReturnVisitor extends AnalysisVisitor {
                     }
                 default:
                     currentReturn = typeUtils.getExprType(expr);
-                    System.out.println("Return expected: " + expectedReturn + "Current return: " + currentReturn );
                     if (areDifferentTypes(currentReturn, expectedReturn)) {
                         addReport(ReportUtils.buildErrorReport(
                                 Stage.SEMANTIC,

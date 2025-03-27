@@ -57,19 +57,19 @@ stmt
 
 
 expr
-    : op='!' expr                                 #Negation
-    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
-    | left=expr op=('+' | '-') right=expr         #BinaryExpr
-    | left=expr op=('<' | '>') right=expr         #BinaryExpr //extra
-    | left=expr op='&&' right=expr                #BinaryExpr
-    | left=expr op='||' right=expr                #BinaryExpr //extra
-    | array=expr '[' index=expr ']'               #ArrayAccess
+    : array=expr '[' index=expr ']'               #ArrayAccess
     | array=expr '.' 'length'                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
     | 'new' 'int' '[' size=expr ']'               #NewIntArray
     | 'new' name=ID '(' ')'                       #NewObject
     | '(' inner=expr ')'                          #ParenthesizedExpr
     | '[' (expr (',' expr)*)? ']'                 #ArrayInitializer
+    | op='!' expr                                 #Negation
+    | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
+    | left=expr op=('+' | '-') right=expr         #BinaryExpr
+    | left=expr op=('<' | '>') right=expr         #BinaryExpr //extra
+    | left=expr op='&&' right=expr                #BinaryExpr
+    | left=expr op='||' right=expr                #BinaryExpr //extra
     | value=INTEGER                               #IntegerLiteral
     | 'true'                                      #Boolean
     | 'false'                                     #Boolean

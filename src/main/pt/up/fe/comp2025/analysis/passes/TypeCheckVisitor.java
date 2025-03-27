@@ -101,7 +101,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                     "Tried to index a non-array variable: " + arrayType.getName()
             ));
         }
-        if (!Objects.equals(indexType.getName(), "int")) {
+        if (!(Objects.equals(indexType.getName(), "int") && !indexType.isArray())) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     exprNode,
@@ -114,8 +114,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
         // check whether object is itself or is imported
         Type variableType = typeUtils.getExprType(callNode.getChild(0));
-        if (!(Objects.equals(variableType.getName(), symbolTable.getClassName()) ||
-                Objects.equals(variableType.getName(), "this")) &&
+        if (!Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
                 !symbolTable.getImports().contains(variableType.getName())) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
