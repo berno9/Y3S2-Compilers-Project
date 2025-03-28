@@ -103,7 +103,11 @@ public class TypeUtils {
                 return List.of("+", "-", "*", "/").contains(operator) ? new Type("int", false)
                         : new Type("boolean", false); // '>' and '<' require int operands but return a boolean
             case "MethodCall":
-                String calleeType = getExprType(exprNode.getChild(0)).getName();
+                var firstChild = exprNode.getChild(0);
+                while (!Objects.equals(firstChild.getKind(), "VarRefExpr") && !firstChild.getChildren().isEmpty()) {
+                    firstChild = firstChild.getChild(0);
+                }
+                String calleeType = getExprType(firstChild).getName();
                 boolean isImported = inImports(calleeType);
                 boolean extendsImport = Objects.equals(calleeType, symbolTable.getClassName()) &&
                         symbolTable.getSuper() != null && inImports(symbolTable.getSuper());

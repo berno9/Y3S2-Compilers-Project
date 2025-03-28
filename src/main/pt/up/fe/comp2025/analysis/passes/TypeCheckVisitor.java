@@ -32,6 +32,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         addVisit(Kind.METHOD_CALL, this::checkMethodCall);
         addVisit(Kind.NEW_INT_ARRAY, this::checkNewArrayExpr);
         addVisit(Kind.ARRAY_INITIALIZER, this::checkArrayInitializerExpr);
+        addVisit(Kind.ARRAY_LENGTH, this::checkArrayLength);
     }
 
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
@@ -113,7 +114,11 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
         // check whether object is itself or is imported
-        Type variableType = typeUtils.getExprType(callNode.getChild(0));
+        JmmNode variable = callNode.getChild(0);
+        while (!Objects.equals(variable.getKind(), "VarRefExpr") && !variable.getChildren().isEmpty()) {
+            variable = variable.getChild(0);
+        }
+        Type variableType = typeUtils.getExprType(variable);
         if (!Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
                 !typeUtils.inImports(variableType.getName())) {
             addReport(ReportUtils.buildErrorReport(
@@ -210,6 +215,19 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                     Stage.SEMANTIC,
                     exprNode,
                     "Array elements must all be integers."
+            ));
+        }
+        return null;
+    }
+
+    private Void checkArrayLength(JmmNode exprNode, SymbolTable symbolTable) {
+        Type arrayType = typeUtils.getExprType(exprNode.getChild(0));
+        String method = exprNode.get("method");
+        if (!arrayType.getName().equals("int") || !arrayType.isArray() || !Objects.equals(method, "length")) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    exprNode,
+                    "Length method called on array threw an error: " + method
             ));
         }
         return null;

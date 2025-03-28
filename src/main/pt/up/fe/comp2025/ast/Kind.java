@@ -35,6 +35,7 @@ public enum Kind {
     NEW_INT_ARRAY,
     NEW_OBJECT,
     ARRAY_INITIALIZER,
+    ARRAY_LENGTH,
     INTEGER_LITERAL,
     VAR_REF_EXPR;
 

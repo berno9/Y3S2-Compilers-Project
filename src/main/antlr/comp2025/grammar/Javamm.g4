@@ -14,6 +14,7 @@ SPECIALS : '_' | '$';
 ID : ([a-zA-Z] | SPECIALS) ([a-zA-Z0-9] | SPECIALS)* ;
 INTEGER : '0' | [1-9] [0-9]* ;
 COMMENT : '//' ~[\r\n]* -> skip ;
+MULTILINECOMMENT : '/*' .*? '*/' -> skip ;
 
 program : (importDecl)* classDecl EOF ;
 
@@ -51,6 +52,7 @@ stmt
     | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStmt
     | 'while' '(' condition=expr ')' body=stmt         #WhileStmt
     | expr ';'                                         #ExpressionStmt
+    | ';' #EmptyStmt
     | variable=ID '=' value=expr ';'                   #AssignStmt
     | array=ID '[' index=expr ']' '=' value=expr ';'   #ArrayAssign
     ;
@@ -58,7 +60,7 @@ stmt
 
 expr
     : array=expr '[' index=expr ']'               #ArrayAccess
-    | array=expr '.' 'length'                     #ArrayLength
+    | array=expr '.' method=ID                     #ArrayLength
     | object=expr '.' method=ID '(' (expr ( ',' expr )* )? ')'  #MethodCall
     | 'new' 'int' '[' size=expr ']'               #NewIntArray
     | 'new' name=ID '(' ')'                       #NewObject
