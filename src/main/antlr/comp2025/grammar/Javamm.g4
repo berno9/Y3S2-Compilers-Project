@@ -33,9 +33,10 @@ superClassDecl
 varDecl : type fieldName=ID ';' ;
 
 methodDecl locals[boolean isPublic=false]
-    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( param ( ',' param )* )? ')' '{' ( varDecl)* ( stmt )* 'return' expr ';' '}'
+    : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( param ( ',' param )* )? ')' '{' ( varDecl)* ( stmt )* returnStmt ';' '}'
     | (PUBLIC {$isPublic=true;})? 'static' 'void' funcName='main' '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}'
     ;
+returnStmt : 'return' returnExpr=expr;
 
 param : type paramName=ID;
 

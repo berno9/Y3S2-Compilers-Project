@@ -18,6 +18,7 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
     private final String END_STMT = ";\n";
 
     private final SymbolTable table;
+    private String currentMethod;
 
     private final TypeUtils types;
     private final OptUtils ollirTypes;
@@ -29,6 +30,16 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         this.ollirTypes = new OptUtils(types);
     }
 
+    public OllirExprGeneratorVisitor(String method, SymbolTable table) {
+        this.currentMethod = method;
+        this.table = table;
+        this.types = new TypeUtils(method, table);
+        this.ollirTypes = new OptUtils(types);
+    }
+
+    public void setCurrentMethod(String method) {
+        this.currentMethod = method;
+    }
 
     @Override
     protected void buildVisitor() {
@@ -38,7 +49,6 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
 
 //        setDefaultVisit(this::defaultVisit);
     }
-
 
     private OllirExprResult visitInteger(JmmNode node, Void unused) {
         var intType = TypeUtils.newIntType();
@@ -79,6 +89,7 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
     private OllirExprResult visitVarRef(JmmNode node, Void unused) {
 
         var id = node.get("name");
+        types.setCurrentMethod(currentMethod);
         Type type = types.getExprType(node);
         String ollirType = ollirTypes.toOllirType(type);
 

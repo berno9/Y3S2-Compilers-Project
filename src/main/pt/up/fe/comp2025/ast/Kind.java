@@ -16,6 +16,7 @@ import java.util.Set;
 public enum Kind {
     PROGRAM,
     IMPORT_DECL,
+    IMPORT_NAME,
     CLASS_DECL,
     VAR_DECL,
     TYPE,
