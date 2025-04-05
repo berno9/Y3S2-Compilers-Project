@@ -34,11 +34,13 @@ varDecl : type fieldName=ID ';' ;
 
 methodDecl locals[boolean isPublic=false]
     : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( param ( ',' param )* )? ')' '{' ( varDecl)* ( stmt )* returnStmt ';' '}'
-    | (PUBLIC {$isPublic=true;})? 'static' 'void' funcName='main' '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}'
+    | (PUBLIC {$isPublic=true;})? 'static' mainType funcName='main' '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}'
     ;
 returnStmt : 'return' returnExpr=expr;
 
 param : type paramName=ID;
+
+mainType : baseType='void' ;
 
 type locals[boolean isArray=false, boolean isVarArgs=false]
     : baseType='int' ('...' {$isVarArgs=true;})? #VarArgsType
@@ -50,8 +52,8 @@ type locals[boolean isArray=false, boolean isVarArgs=false]
 
 stmt
     : '{' stmt* '}'                         #BlockStmt
-    | 'if' '(' condition=expr ')' thenStmt=stmt 'else' elseStmt=stmt  #IfElseStmt
-    | 'while' '(' condition=expr ')' body=stmt         #WhileStmt
+    | ifKeyword=ID '(' condition=expr ')' thenStmt=stmt elseKeyword=ID elseStmt=stmt  #IfElseStmt
+    | whileKeyword=ID '(' condition=expr ')' body=stmt         #WhileStmt
     | expr ';'                                         #ExpressionStmt
     | ';' #EmptyStmt
     | variable=ID '=' value=expr ';'                   #AssignStmt
