@@ -28,6 +28,7 @@ public enum Kind {
     ASSIGN_STMT,
     ARRAY_ASSIGN,
     RETURN_STMT,
+    EXPRESSION_STMT,
     EXPR,
     NEGATION,
     BINARY_EXPR,

@@ -54,7 +54,7 @@ public class OptUtils {
         String type = "." + switch (typeName) {
             case "int" -> "i32";
             case "boolean" -> "bool";
-            case "void" -> "V";
+            case "void", "import" -> "V";
             default -> throw new NotImplementedException(typeName);
         };
 

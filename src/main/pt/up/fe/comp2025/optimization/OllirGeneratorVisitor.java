@@ -7,6 +7,7 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static pt.up.fe.comp2025.ast.Kind.*;
@@ -52,6 +53,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(PARAM, this::visitParam);
         addVisit(RETURN_STMT, this::visitReturn);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
+        addVisit(EXPRESSION_STMT, this::visitExpression);
 
 //        setDefaultVisit(this::defaultVisit);
     }
@@ -59,7 +61,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitAssignStmt(JmmNode node, Void unused) {
 
-        var rhs = exprVisitor.visit(node.getChild(1));
+        var rhs = exprVisitor.visit(node.getChild(0));
 
         StringBuilder code = new StringBuilder();
 
@@ -68,10 +70,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         // code to compute self
         // statement has type of lhs
-        var left = node.getChild(0);
-        Type thisType = types.getExprType(left);
+        var left = node.get("variable");
+        Type thisType = types.getVarType(left);
         String typeString = ollirTypes.toOllirType(thisType);
-        var varCode = left.get("name") + typeString;
+        var varCode = left + typeString;
 
 
         code.append(varCode);
@@ -133,24 +135,31 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         }
 
         // name
-        currentMethod = node.get("funcName");
+        var name = node.get("funcName");
+        currentMethod = name;
         this.types.setCurrentMethod(currentMethod);
         this.exprVisitor.setCurrentMethod(currentMethod);
-        var name = node.get("funcName");
+        if (Objects.equals(name, "main")) {
+            code.append("static ");
+        }
         code.append(name);
 
         // params
         // TODO: Hardcoded for a single parameter, needs to be expanded
         // doing
         code.append("(");
-        for (var param : node.getChildren(PARAM)) {
-            var paramsCode = visit(param);
-            code.append(paramsCode);
-            code.append(", ");
-        }
-        if (!node.getChildren(PARAM).isEmpty()) {
-            code.deleteCharAt(code.length() - 2);
-            code.deleteCharAt(code.length() - 1);
+        if (Objects.equals(name, "main")) { // main has no parameter children
+            code.append("args.array.String");
+        } else {
+            for (var param : node.getChildren(PARAM)) {
+                var paramsCode = visit(param);
+                code.append(paramsCode);
+                code.append(", ");
+            }
+            if (!node.getChildren(PARAM).isEmpty()) {
+                code.deleteCharAt(code.length() - 2);
+                code.deleteCharAt(code.length() - 1);
+            }
         }
         code.append(")");
 
@@ -239,6 +248,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitImportName(JmmNode importName, Void unused) {
         return importName.get("value");
+    }
+
+    private String visitExpression(JmmNode node, Void unused) {
+        return exprVisitor.visit(node.getChild(0), unused).getCode() + ";";
     }
 
     /**

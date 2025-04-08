@@ -129,7 +129,7 @@ public class TypeUtils {
                 return new Type("int", true);
             case "IntegerLiteral", "ArrayAccess", "ArrayLength":
                 return new Type("int", false);
-            case "Boolean":
+            case "Boolean", "Negation":
                 return new Type("boolean", false);
             case "NewObject", "VarRefExpr":
                 return getVarType(exprNode.get("name"));

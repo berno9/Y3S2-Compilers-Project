@@ -6,6 +6,9 @@ import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.ast.PreorderJmmVisitor;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static pt.up.fe.comp2025.ast.Kind.*;
 
 /**
@@ -46,7 +49,7 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         addVisit(VAR_REF_EXPR, this::visitVarRef);
         addVisit(BINARY_EXPR, this::visitBinExpr);
         addVisit(INTEGER_LITERAL, this::visitInteger);
-
+        addVisit(METHOD_CALL, this::visitMethodCall);
 //        setDefaultVisit(this::defaultVisit);
     }
 
@@ -59,7 +62,7 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
 
 
     private OllirExprResult visitBinExpr(JmmNode node, Void unused) {
-
+        types.setCurrentMethod(currentMethod);
         var lhs = visit(node.getChild(0));
         var rhs = visit(node.getChild(1));
 
@@ -91,11 +94,33 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         var id = node.get("name");
         types.setCurrentMethod(currentMethod);
         Type type = types.getExprType(node);
-        String ollirType = ollirTypes.toOllirType(type);
-
+        String ollirType = !types.inImports(id) ? ollirTypes.toOllirType(type) : ollirTypes.toOllirType(new Type("import", false));
         String code = id + ollirType;
 
         return new OllirExprResult(code);
+    }
+
+    private OllirExprResult visitMethodCall(JmmNode node, Void unused) {
+        types.setCurrentMethod(currentMethod);
+        String varName = node.getChild(0).get("name");
+        String methodName = node.get("method");
+        StringBuilder code = new StringBuilder("invokestatic(" + varName + ", \"" + methodName + "\"");
+        List<JmmNode> params = node.getChildren(EXPR).subList(1, node.getChildren(EXPR).size());
+        for (JmmNode param : params) {
+            if (param.hasAttribute("value")) {
+                code.append(", ").append(param.get("value"));
+            } else {
+                code.append(", ").append(param.get("name"));
+            }
+            code.append(ollirTypes.toOllirType(types.getExprType(param)));
+        }
+        code.append(")");
+        if (table.getReturnType(methodName) != null) {
+            code.append(ollirTypes.toOllirType(table.getReturnType(methodName)));
+        } else { // if return type is unknown, set to void
+            code.append(ollirTypes.toOllirType(new Type("import", false)));
+        }
+        return new OllirExprResult(code.toString());
     }
 
     /**
