@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.Kind.EXPR;
+import static pt.up.fe.comp2025.ast.Kind.RETURN_STMT;
 import static pt.up.fe.comp2025.ast.TypeUtils.areDifferentTypes;
 
 public class ReturnVisitor extends AnalysisVisitor {
@@ -26,9 +27,9 @@ public class ReturnVisitor extends AnalysisVisitor {
         String currentMethod = method.get("funcName");
         TypeUtils typeUtils = new TypeUtils(currentMethod, symbolTable);
         Type expectedReturn = symbolTable.getReturnType(currentMethod);
-        List<JmmNode> exprs = method.getChildren(EXPR);
+        List<JmmNode> exprs = method.getChildren(RETURN_STMT);
         if (!exprs.isEmpty()) {
-            JmmNode expr = exprs.getFirst();
+            JmmNode expr = exprs.getFirst().getChild(0);
             Type currentReturn;
             switch (expr.getKind()) {
                 case "MethodCall":
@@ -39,7 +40,7 @@ public class ReturnVisitor extends AnalysisVisitor {
                         return null;
                     }
                     //expected return type and current must be the same
-                    String calledMethod = exprs.getFirst().get("method");
+                    String calledMethod = expr.get("method");
                     currentReturn = symbolTable.getReturnType(calledMethod);
                     if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
                         addReport(ReportUtils.buildErrorReport(

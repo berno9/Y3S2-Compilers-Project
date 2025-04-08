@@ -32,6 +32,25 @@ public class StatementVisitor extends AnalysisVisitor {
     }
 
     private Void checkConditionStmt(JmmNode stmtNode, SymbolTable symbolTable) {
+        if (stmtNode.hasAttribute("ifKeyword") && stmtNode.hasAttribute("elseKeyword")) {
+            String ifKeyword = stmtNode.get("ifKeyword");
+            String elseKeyword = stmtNode.get("elseKeyword");
+            if (!Objects.equals(ifKeyword, "if") && !Objects.equals(elseKeyword, "else")) {
+                addReport(ReportUtils.buildErrorReport(
+                        Stage.SEMANTIC,
+                        stmtNode,
+                        "Syntax error in condition keywords: " + ifKeyword + " and " + elseKeyword
+                ));
+            }
+        } else if (stmtNode.hasAttribute("whileKeyword")) {
+            String whileKeyword = stmtNode.get("whileKeyword");
+            if (!Objects.equals(whileKeyword, "while")) {
+                addReport(ReportUtils.buildErrorReport(
+                        Stage.SEMANTIC,
+                        stmtNode,
+                        "Syntax error: " + whileKeyword));
+            }
+        }
         Type conditionType = typeUtils.getExprType(stmtNode.getChild(0));
         if (!Objects.equals(conditionType.getName(), "boolean")) {
             addReport(ReportUtils.buildErrorReport(

@@ -16,6 +16,7 @@ import java.util.Set;
 public enum Kind {
     PROGRAM,
     IMPORT_DECL,
+    IMPORT_NAME,
     CLASS_DECL,
     VAR_DECL,
     TYPE,
@@ -27,6 +28,7 @@ public enum Kind {
     ASSIGN_STMT,
     ARRAY_ASSIGN,
     RETURN_STMT,
+    EXPRESSION_STMT,
     EXPR,
     NEGATION,
     BINARY_EXPR,

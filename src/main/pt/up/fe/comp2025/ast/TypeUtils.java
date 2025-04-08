@@ -17,16 +17,20 @@ public class TypeUtils {
 
 
     private final JmmSymbolTable symbolTable;
-    private final String currentMethod;
+    private String currentMethod;
 
     public TypeUtils(SymbolTable table) {
         this.symbolTable = (JmmSymbolTable) table;
-        currentMethod = null;
+        //currentMethod = null;
     }
 
     public TypeUtils(String currentMethod, SymbolTable table) {
         this.symbolTable = (JmmSymbolTable) table;
         this.currentMethod = currentMethod;
+    }
+
+    public void setCurrentMethod(String method) {
+        this.currentMethod = method;
     }
 
     public static Type newIntType() {
@@ -46,11 +50,14 @@ public class TypeUtils {
 
     public static Type convertType(JmmNode typeNode) {
 
-        // TODO: When you support new types, this must be updated
-        var name = typeNode.get("baseType");
-        var isArray = false;
+        String type = typeNode.get("baseType");
+        boolean isArray = typeNode.getBoolean("isArray", false);
+        boolean isVarArgs = typeNode.getBoolean("isVarArgs", false);
 
-        return new Type(name, isArray);
+        if (isVarArgs) {
+            return new Type("varArgs", false);
+        }
+        return new Type(type, isArray);
     }
 
     /**
@@ -122,7 +129,7 @@ public class TypeUtils {
                 return new Type("int", true);
             case "IntegerLiteral", "ArrayAccess", "ArrayLength":
                 return new Type("int", false);
-            case "Boolean":
+            case "Boolean", "Negation":
                 return new Type("boolean", false);
             case "NewObject", "VarRefExpr":
                 return getVarType(exprNode.get("name"));

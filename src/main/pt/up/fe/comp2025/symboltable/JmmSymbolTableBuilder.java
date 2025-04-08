@@ -56,7 +56,7 @@ public class JmmSymbolTableBuilder {
     }
 
     private Type checkType(JmmNode typeNode, boolean isParam) {
-        List<String> validTypes = new ArrayList<>(List.of("int", "boolean", "String"));
+        List<String> validTypes = new ArrayList<>(List.of("void", "int", "boolean", "String"));
         if (isParam) {
             validTypes.add("varArgs");
         }
@@ -115,20 +115,12 @@ public class JmmSymbolTableBuilder {
         Map<String, Type> map = new HashMap<>();
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
-            var funcName = method.get("funcName");
-            Type returnType;
-            List<JmmNode> children = method.getChildren();
-            Set<String> typeKinds = Set.of("Type", "VarArgsType", "BooleanType", "ArrayType", "UserDefinedType");
-            if (!children.isEmpty() && typeKinds.contains(children.getFirst().getKind())) {
-                returnType = checkType(children.getFirst(), false);
-            } else {
-                returnType = new Type("void", false); // Default return type for 'main'
-            }
-            map.put(funcName, returnType);
+            String methodName = method.get("funcName");
+            JmmNode returnType = method.getChild(0);
+            map.put(methodName, checkType(returnType, false));
         }
         return map;
     }
-
 
     private Map<String, List<Symbol>> buildParams(JmmNode classDecl) {
         Map<String, List<Symbol>> map = new HashMap<>();
