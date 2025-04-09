@@ -75,9 +75,9 @@ expr
     | left=expr op=('<' | '>') right=expr         #BinaryExpr //extra
     | left=expr op='&&' right=expr                #BinaryExpr
     | left=expr op='||' right=expr                #BinaryExpr //extra
-    | value=INTEGER                               #IntegerLiteral
-    | 'true'                                      #Boolean
-    | 'false'                                     #Boolean
+    | name=INTEGER                               #IntegerLiteral
+    | name='true'                                      #Boolean
+    | name='false'                                     #Boolean
     | name=ID                                     #VarRefExpr
     | 'this'                                      #ThisExpr
     ;

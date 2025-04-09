@@ -24,6 +24,7 @@ public enum Kind {
     PARAM,
     STMT,
     IF_ELSE_STMT,
+    BLOCK_STMT,
     WHILE_STMT,
     ASSIGN_STMT,
     ARRAY_ASSIGN,
@@ -39,6 +40,7 @@ public enum Kind {
     ARRAY_INITIALIZER,
     ARRAY_LENGTH,
     INTEGER_LITERAL,
+    BOOLEAN,
     VAR_REF_EXPR;
 
 

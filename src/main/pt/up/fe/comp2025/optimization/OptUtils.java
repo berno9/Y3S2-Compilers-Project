@@ -24,12 +24,12 @@ public class OptUtils {
     }
 
 
-    public String nextTemp() {
+    public String nextTemp(String temp) {
 
-        return nextTemp("tmp");
+        return nextTemp1(temp);
     }
 
-    public String nextTemp(String prefix) {
+    public String nextTemp1(String prefix) {
 
         // Subtract 1 because the base is 1
         var nextTempNum = temporaries.add(prefix) - 1;
@@ -46,19 +46,20 @@ public class OptUtils {
     }
 
     public String toOllirType(Type type) {
+        if (type.isArray()) {
+            return ".array.i32";
+        }
         return toOllirType(type.getName());
     }
 
     private String toOllirType(String typeName) {
 
-        String type = "." + switch (typeName) {
+        return "." + switch (typeName) {
             case "int" -> "i32";
             case "boolean" -> "bool";
             case "void", "import" -> "V";
             default -> throw new NotImplementedException(typeName);
         };
-
-        return type;
     }
 
 
