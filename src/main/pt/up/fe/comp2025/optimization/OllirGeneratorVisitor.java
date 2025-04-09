@@ -6,7 +6,10 @@ import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import javax.lang.model.type.TypeKind;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -28,11 +31,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     private final SymbolTable table;
     private String currentMethod;
 
-    private TypeUtils types;
-    private OptUtils ollirTypes;
+    private final TypeUtils types;
+    private final OptUtils ollirTypes;
 
-
-    private OllirExprGeneratorVisitor exprVisitor;
+    private final OllirExprGeneratorVisitor exprVisitor;
 
     public OllirGeneratorVisitor(SymbolTable table) {
         this.table = table;
@@ -40,7 +42,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         this.ollirTypes = new OptUtils(types);
         exprVisitor = new OllirExprGeneratorVisitor(table);
     }
-
 
     @Override
     protected void buildVisitor() {
@@ -52,6 +53,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(METHOD_DECL, this::visitMethodDecl);
         addVisit(PARAM, this::visitParam);
         addVisit(RETURN_STMT, this::visitReturn);
+        addVisit(IF_ELSE_STMT, this::visitCondition);
+        addVisit(BLOCK_STMT, this::visitBlockStmt);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(EXPRESSION_STMT, this::visitExpression);
 
@@ -60,8 +63,9 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
     private String visitAssignStmt(JmmNode node, Void unused) {
-
+        System.out.println("Node: " + node);
         var rhs = exprVisitor.visit(node.getChild(0));
+        System.out.println("Ola");
 
         StringBuilder code = new StringBuilder();
 
@@ -86,7 +90,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(rhs.getCode());
 
         code.append(END_STMT);
-
         return code.toString();
     }
 
@@ -189,6 +192,26 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         return code.toString();
     }
 
+    private String visitCondition(JmmNode node, Void unused) {
+        String condition = exprVisitor.visit(node.getChild(0)).getCode();
+        String then = ollirTypes.nextTemp("then");
+        StringBuilder code = new StringBuilder("if(" + condition + ") goto " + then + END_STMT);
+        String endif = ollirTypes.nextTemp("endif");
+        code.append("goto ").append(endif).append(END_STMT);
+        code.append(then).append(":\n");
+        String conditionStmt = visit(node.getChild(1));
+        code.append(conditionStmt);
+        code.append(endif).append(":\n");
+        String elseStmt = visit(node.getChild(2));
+        code.append(elseStmt);
+        return code.toString();
+    }
+
+    private String visitBlockStmt(JmmNode node, Void unused) {
+        StringBuilder code = new StringBuilder();
+        node.getChildren().stream().map(this::visit).forEach(code::append);
+        return code.toString();
+    }
 
     private String visitClass(JmmNode node, Void unused) {
 
