@@ -54,6 +54,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(PARAM, this::visitParam);
         addVisit(RETURN_STMT, this::visitReturn);
         addVisit(IF_ELSE_STMT, this::visitCondition);
+        addVisit(WHILE_STMT, this::visitWhile);
         addVisit(BLOCK_STMT, this::visitBlockStmt);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(EXPRESSION_STMT, this::visitExpression);
@@ -63,9 +64,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
 
     private String visitAssignStmt(JmmNode node, Void unused) {
-        System.out.println("Node: " + node);
         var rhs = exprVisitor.visit(node.getChild(0));
-        System.out.println("Ola");
 
         StringBuilder code = new StringBuilder();
 
@@ -112,7 +111,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         code.append(expr.getCode());
 
         code.append(END_STMT);
-
         return code.toString();
     }
 
@@ -186,24 +184,48 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
                 .collect(Collectors.joining("\n   ", "   ", ""));
 
         code.append(stmtsCode);
+        if (node.getChildren(RETURN_STMT).isEmpty()) {
+            code.append("ret.V" + END_STMT);
+        } else {
+            node.getChildren(RETURN_STMT).stream().map(this::visit).forEach(code::append);
+        }
         code.append(R_BRACKET);
         code.append(NL);
-
         return code.toString();
     }
 
     private String visitCondition(JmmNode node, Void unused) {
-        String condition = exprVisitor.visit(node.getChild(0)).getCode();
+        var condition = exprVisitor.visit(node.getChild(0));
+        String conditionComp = condition.getComputation();
+        String conditionCode = condition.getCode();
+        StringBuilder code = new StringBuilder(conditionComp);
         String then = ollirTypes.nextTemp("then");
-        StringBuilder code = new StringBuilder("if(" + condition + ") goto " + then + END_STMT);
+        code.append("if (").append(conditionCode).append(") goto ").append(then).append(END_STMT);
+        String elseStmt = visit(node.getChild(2));
+        code.append(elseStmt);
         String endif = ollirTypes.nextTemp("endif");
         code.append("goto ").append(endif).append(END_STMT);
         code.append(then).append(":\n");
         String conditionStmt = visit(node.getChild(1));
         code.append(conditionStmt);
         code.append(endif).append(":\n");
-        String elseStmt = visit(node.getChild(2));
-        code.append(elseStmt);
+        return code.toString();
+    }
+
+    private String visitWhile(JmmNode node, Void unused) {
+        String whileString = ollirTypes.nextTemp("while");
+        StringBuilder code = new StringBuilder(whileString + ":\n");
+        var condition = exprVisitor.visit(node.getChild(0));
+        var ollirType = ollirTypes.toOllirType(types.getExprType(node.getChild(0)));
+        String conditionComp = condition.getComputation();
+        String conditionCode = ollirType + SPACE + condition.getCode();
+        code.append(conditionComp);
+        String endif = ollirTypes.nextTemp("endif");
+        code.append("if (!").append(conditionCode).append(") goto ").append(endif).append(END_STMT);
+        String rest = visit(node.getChild(1));
+        code.append(rest);
+        code.append("goto ").append(whileString).append(END_STMT);
+        code.append(endif).append(":\n");
         return code.toString();
     }
 
@@ -258,6 +280,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
                 .map(this::visit)
                 .forEach(code::append);
 
+        System.out.println("All code: " + code); // use for debugging
         return code.toString();
     }
 
@@ -274,7 +297,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String visitExpression(JmmNode node, Void unused) {
-        return exprVisitor.visit(node.getChild(0), unused).getCode() + ";";
+        return exprVisitor.visit(node.getChild(0), unused).getCode() + END_STMT;
     }
 
     /**

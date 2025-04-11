@@ -114,7 +114,7 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         code.append(")");
         if (table.getReturnType(methodName) != null) {
             code.append(ollirTypes.toOllirType(table.getReturnType(methodName)));
-        } else { // if return type is unknown, set to void
+        } else { // if return type is unknown, it's of import type
             code.append(ollirTypes.toOllirType(new Type("import", false)));
         }
         return new OllirExprResult(code.toString());
