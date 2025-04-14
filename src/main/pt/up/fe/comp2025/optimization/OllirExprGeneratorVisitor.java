@@ -2,6 +2,7 @@ package pt.up.fe.comp2025.optimization;
 
 import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.Type;
+import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.ast.PreorderJmmVisitor;
 import pt.up.fe.comp2025.ast.TypeUtils;
@@ -14,7 +15,7 @@ import static pt.up.fe.comp2025.ast.Kind.*;
 /**
  * Generates OLLIR code from JmmNodes that are expressions.
  */
-public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExprResult> {
+public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult> {
 
     private static final String SPACE = " ";
     private static final String ASSIGN = ":=";
@@ -52,6 +53,8 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         addVisit(BOOLEAN, this::visitRaw);
         addVisit(METHOD_CALL, this::visitMethodCall);
         addVisit(NEW_INT_ARRAY, this::visitNewIntArray);
+        addVisit(ARRAY_LENGTH, this::visitArrayLength);
+        addVisit(ARRAY_ACCESS, this::visitArrayAccess);
 //        setDefaultVisit(this::defaultVisit);
     }
 
@@ -106,10 +109,13 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         String varName = node.getChild(0).get("name");
         String methodName = node.get("method");
         StringBuilder code = new StringBuilder("invokestatic(" + varName + ", \"" + methodName + "\"");
+        StringBuilder computation = new StringBuilder();
         List<JmmNode> params = node.getChildren(EXPR).subList(1, node.getChildren(EXPR).size());
         for (JmmNode param : params) {
-            code.append(", ").append(param.get("name"));
-            code.append(ollirTypes.toOllirType(types.getExprType(param)));
+            var result = visit(param);
+            code.append(", ");
+            code.append(result.getCode());
+            computation.append(result.getComputation()).append("\n");
         }
         code.append(")");
         if (table.getReturnType(methodName) != null) {
@@ -117,15 +123,36 @@ public class OllirExprGeneratorVisitor extends PreorderJmmVisitor<Void, OllirExp
         } else { // if return type is unknown, it's of import type
             code.append(ollirTypes.toOllirType(new Type("import", false)));
         }
-        return new OllirExprResult(code.toString());
+        return new OllirExprResult(code.toString(), computation);
     }
 
     private OllirExprResult visitNewIntArray(JmmNode node, Void unused) {
         types.setCurrentMethod(currentMethod);
-        String varName = node.getChild(0).get("name");
+        var varName = visit(node.getChild(0));
         String tmp = ollirTypes.nextTemp("tmp");
-        StringBuilder computation = new StringBuilder(tmp + ".array.i32 " + ASSIGN + " .array.i32 new(array, " + varName + ".i32).array.i32;");
+        StringBuilder computation = new StringBuilder();
+        computation.append(varName.getComputation());
+        computation.append(tmp).append(".array.i32 ").append(ASSIGN).append(" .array.i32 new(array, ").append(varName.getCode()).append(".i32).array.i32").append(END_STMT);
         return new OllirExprResult(tmp + ".array.i32", computation);
+    }
+
+    private OllirExprResult visitArrayLength(JmmNode node, Void unused) {
+        types.setCurrentMethod(currentMethod);
+        var varName = visit(node.getChild(0));
+        String tmp = ollirTypes.nextTemp("tmp");
+        StringBuilder computation = new StringBuilder();
+        computation.append(varName.getComputation());
+        computation.append(tmp).append(".i32 ").append(ASSIGN).append(" .i32 arraylength(").append(varName.getCode()).append(".array.i32).i32").append(END_STMT);
+        return new OllirExprResult(tmp + ".i32", computation);
+    }
+
+    private OllirExprResult visitArrayAccess(JmmNode node, Void unused) {
+        var arrayChild = visit(node.getChild(0)); // code: a.array.i32
+        var indexChild = visit(node.getChild(1)); // code: 0.i32
+        StringBuilder computation = new StringBuilder(indexChild.getComputation());
+        String tmp = ollirTypes.nextTemp("tmp") + ".i32";
+        computation.append(tmp).append(ASSIGN).append(".i32 ").append(arrayChild.getCode()).append("[").append(indexChild.getCode()).append("]").append(".i32").append(END_STMT);
+        return new OllirExprResult(tmp, computation);
     }
 
     /**

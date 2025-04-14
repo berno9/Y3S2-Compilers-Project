@@ -58,6 +58,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         addVisit(BLOCK_STMT, this::visitBlockStmt);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(EXPRESSION_STMT, this::visitExpression);
+        addVisit(ARRAY_ASSIGN, this::visitArrayAssign);
 
 //        setDefaultVisit(this::defaultVisit);
     }
@@ -92,6 +93,28 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         return code.toString();
     }
 
+    private String visitArrayAssign(JmmNode node, Void unused) {
+        StringBuilder code = new StringBuilder();
+
+        var rhs = exprVisitor.visit(node.getChild(1));
+        code.append(rhs.getComputation());
+
+        var left = node.get("array");
+        //Type thisType = types.getVarType(left);
+        //String typeString = ollirTypes.toOllirType(thisType);
+        String typeString = ".i32";
+        String inside = exprVisitor.visit(node.getChild(0)).getCode();
+        var lhs = left + "[" + inside + "]" + typeString;
+        code.append(lhs);
+
+        code.append(SPACE);
+        code.append(ASSIGN);
+        code.append(typeString);
+        code.append(SPACE);
+        code.append(rhs.getCode());
+        code.append(END_STMT);
+        return code.toString();
+    }
 
     private String visitReturn(JmmNode node, Void unused) {
         // TODO: Hardcoded for int type, needs to be expanded
@@ -168,15 +191,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var ret = ollirTypes.toOllirType(table.getReturnType(currentMethod));
         code.append(ret);
 
-        // type
-        // TODO: Hardcoded for int, needs to be expanded
-        // doing
         code.append(L_BRACKET);
-        List<JmmNode> returnStmts = node.getChildren(RETURN_STMT);
-        if (!returnStmts.isEmpty()) {
-            var retType = visit(node.getChildren(RETURN_STMT).getFirst());
-            code.append(retType);
-        }
 
         // rest of its children stmts
         var stmtsCode = node.getChildren(STMT).stream()
@@ -184,6 +199,10 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
                 .collect(Collectors.joining("\n   ", "   ", ""));
 
         code.append(stmtsCode);
+
+        // type
+        // TODO: Hardcoded for int, needs to be expanded
+        // doing
         if (node.getChildren(RETURN_STMT).isEmpty()) {
             code.append("ret.V" + END_STMT);
         } else {
@@ -297,7 +316,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     }
 
     private String visitExpression(JmmNode node, Void unused) {
-        return exprVisitor.visit(node.getChild(0), unused).getCode() + END_STMT;
+        var result = exprVisitor.visit(node.getChild(0));
+        return result.getComputation() + result.getCode() + END_STMT;
     }
 
     /**
