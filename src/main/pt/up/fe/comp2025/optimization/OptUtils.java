@@ -57,7 +57,7 @@ public class OptUtils {
             case "int" -> "i32";
             case "boolean" -> "bool";
             case "void", "import" -> "V";
-            default -> typeName; // ← Just return the class name directly
+            default -> typeName;
         };
     }
 

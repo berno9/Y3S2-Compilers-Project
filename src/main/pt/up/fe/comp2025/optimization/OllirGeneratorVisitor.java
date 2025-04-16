@@ -68,11 +68,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var rhs = exprVisitor.visit(node.getChild(0));
 
         StringBuilder code = new StringBuilder();
-        if (node.getChild(0).getKind().equals(NEW_OBJECT.name())) {
-            code.append("invokespecial(")
-                    .append(rhs.getCode())
-                    .append(", \"<init>\").V;\n");
-        }
 
         // code to compute the children
         code.append(rhs.getComputation());
@@ -268,7 +263,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         if (table.getSuper() != null) {
             code.append(" extends ").append(table.getSuper());
         }
-        
+
         code.append(L_BRACKET);
         code.append(NL);
         code.append(NL);
@@ -304,7 +299,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
                 .map(this::visit)
                 .forEach(code::append);
 
-        System.out.println("All code: " + code); // use for debugging
+        // System.out.println("All code: " + code); // use for debugging
         return code.toString();
     }
 
@@ -322,7 +317,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitExpression(JmmNode node, Void unused) {
         var result = exprVisitor.visit(node.getChild(0));
-        return result.getComputation() + result.getCode() + END_STMT;
+        return result.getComputation() + result.getCode();
     }
 
     /**
