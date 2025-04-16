@@ -53,14 +53,14 @@ public class OptUtils {
     }
 
     private String toOllirType(String typeName) {
-
         return "." + switch (typeName) {
             case "int" -> "i32";
             case "boolean" -> "bool";
             case "void", "import" -> "V";
-            default -> throw new NotImplementedException(typeName);
+            default -> typeName; // ← Just return the class name directly
         };
     }
+
 
 
 }
