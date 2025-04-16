@@ -55,6 +55,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(NEW_INT_ARRAY, this::visitNewIntArray);
         addVisit(ARRAY_LENGTH, this::visitArrayLength);
         addVisit(ARRAY_ACCESS, this::visitArrayAccess);
+        addVisit(NEW_OBJECT, this::visitNewObject);
 //        setDefaultVisit(this::defaultVisit);
     }
 
@@ -142,18 +143,65 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         String tmp = ollirTypes.nextTemp("tmp");
         StringBuilder computation = new StringBuilder();
         computation.append(varName.getComputation());
-        computation.append(tmp).append(".i32 ").append(ASSIGN).append(" .i32 arraylength(").append(varName.getCode()).append(".array.i32).i32").append(END_STMT);
+        String arrayExpr = varName.getCode();
+        if (!arrayExpr.endsWith(".array.i32")) {
+            arrayExpr += ".array.i32";
+        }
+        computation.append(tmp).append(".i32 ").append(ASSIGN).append(" .i32 arraylength(")
+                .append(arrayExpr).append(").i32").append(END_STMT);
+
         return new OllirExprResult(tmp + ".i32", computation);
     }
+
 
     private OllirExprResult visitArrayAccess(JmmNode node, Void unused) {
         var arrayChild = visit(node.getChild(0)); // code: a.array.i32
         var indexChild = visit(node.getChild(1)); // code: 0.i32
-        StringBuilder computation = new StringBuilder(indexChild.getComputation());
-        String tmp = ollirTypes.nextTemp("tmp") + ".i32";
-        computation.append(tmp).append(ASSIGN).append(".i32 ").append(arrayChild.getCode()).append("[").append(indexChild.getCode()).append("]").append(".i32").append(END_STMT);
-        return new OllirExprResult(tmp, computation);
+        StringBuilder computation = new StringBuilder();
+        computation.append(arrayChild.getComputation());
+        computation.append(indexChild.getComputation());
+        //Ensure index is a simple operand
+        String indexCode = indexChild.getCode();
+        //If it's not a plain identifier or temp
+        boolean isComplexExpr = indexCode.contains("(");
+        String indexVar = indexCode;
+        if (isComplexExpr) {
+            String tmpIndex = ollirTypes.nextTemp("idx") + ".i32";
+            computation.append(tmpIndex).append(" :=.i32 ").append(indexCode).append(END_STMT);
+            indexVar = tmpIndex;
+        }
+        String tmpResult = ollirTypes.nextTemp("tmp") + ".i32";
+        computation.append(tmpResult).append(ASSIGN).append(".i32 ")
+                .append(arrayChild.getCode()).append("[")
+                .append(indexVar).append("]").append(".i32").append(END_STMT);
+        return new OllirExprResult(tmpResult, computation);
     }
+
+    private OllirExprResult visitNewObject(JmmNode node, Void unused) {
+        // Safely extract class name
+        String className;
+        if (node.hasAttribute("name")) {
+            className = node.get("name");
+        } else if (node.hasAttribute("className")) {
+            className = node.get("className");
+        } else if (node.getNumChildren() > 0 && node.getChild(0).hasAttribute("name")) {
+            className = node.getChild(0).get("name");
+        } else {
+            throw new RuntimeException("Cannot determine class name in NewObject node");
+        }
+        // typeStr without leading dot
+        String typeStr = className;
+        String tmp = ollirTypes.nextTemp("tmp");
+
+        StringBuilder comp = new StringBuilder();
+        comp.append(tmp).append(".").append(typeStr)
+                .append(" :=.").append(typeStr)
+                .append(" new(").append(className).append(").").append(typeStr).append(";\n");
+
+        return new OllirExprResult(tmp + "." + typeStr, comp);
+    }
+
+
 
     /**
      * Default visitor. Visits every child node and return an empty result.

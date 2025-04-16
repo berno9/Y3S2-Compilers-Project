@@ -68,6 +68,11 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var rhs = exprVisitor.visit(node.getChild(0));
 
         StringBuilder code = new StringBuilder();
+        if (node.getChild(0).getKind().equals(NEW_OBJECT.name())) {
+            code.append("invokespecial(")
+                    .append(rhs.getCode())
+                    .append(", \"<init>\").V;\n");
+        }
 
         // code to compute the children
         code.append(rhs.getComputation());
