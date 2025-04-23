@@ -3,8 +3,15 @@ package pt.up.fe.comp2025.optimization;
 import pt.up.fe.comp.jmm.analysis.JmmSemanticsResult;
 import pt.up.fe.comp.jmm.ollir.JmmOptimization;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
+import pt.up.fe.comp2025.CompilerConfig;
+import pt.up.fe.comp2025.optimization.optimize.BinaryPropagator;
+import pt.up.fe.comp2025.optimization.optimize.ConstantPropagator;
+import pt.up.fe.comp2025.optimization.optimize.ForwardPropagator;
 
+
+import java.sql.SQLOutput;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class JmmOptimizationImpl implements JmmOptimization {
 
@@ -24,9 +31,17 @@ public class JmmOptimizationImpl implements JmmOptimization {
 
     @Override
     public JmmSemanticsResult optimize(JmmSemanticsResult semanticsResult) {
+        if (CompilerConfig.getOptimize(semanticsResult.getConfig())) {
+            AtomicBoolean changed = new AtomicBoolean(true);
+            while (changed.get()) {
+                changed.set(false);
+                new ForwardPropagator(changed).visit(semanticsResult.getRootNode());
+                new ConstantPropagator(changed).visit(semanticsResult.getRootNode());
+                new BinaryPropagator(changed).visit(semanticsResult.getRootNode());
+            }
+        }
 
-        //TODO: Do your AST-based optimizations here
-
+        // System.out.println("AST: " + semanticsResult.getRootNode().toTree()); // show AST after optimizations
         return semanticsResult;
     }
 
