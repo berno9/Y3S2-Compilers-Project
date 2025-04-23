@@ -72,9 +72,9 @@ expr
     | op='!' expr                                 #Negation
     | left=expr op=( '*' | '/' ) right=expr       #BinaryExpr
     | left=expr op=('+' | '-') right=expr         #BinaryExpr
-    | left=expr op=('<' | '>') right=expr         #BinaryExpr //extra
+    | left=expr op=('<' | '>') right=expr         #BinaryExpr
     | left=expr op='&&' right=expr                #BinaryExpr
-    | left=expr op='||' right=expr                #BinaryExpr //extra
+    | left=expr op='||' right=expr                #BinaryExpr
     | name=INTEGER                               #IntegerLiteral
     | name='true'                                      #Boolean
     | name='false'                                     #Boolean
