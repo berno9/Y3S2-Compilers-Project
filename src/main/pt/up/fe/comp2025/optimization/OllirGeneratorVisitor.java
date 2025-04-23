@@ -6,10 +6,6 @@ import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
-import javax.lang.model.type.TypeKind;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -329,9 +325,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
     /**
      * Default visitor. Visits every child node and return an empty string.
      *
-     * @param node
-     * @param unused
-     * @return
      */
     private String defaultVisit(JmmNode node, Void unused) {
 

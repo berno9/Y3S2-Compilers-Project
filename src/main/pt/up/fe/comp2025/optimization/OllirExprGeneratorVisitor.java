@@ -33,13 +33,6 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         this.ollirTypes = new OptUtils(types);
     }
 
-    public OllirExprGeneratorVisitor(String method, SymbolTable table) {
-        this.currentMethod = method;
-        this.table = table;
-        this.types = new TypeUtils(method, table);
-        this.ollirTypes = new OptUtils(types);
-    }
-
     public void setCurrentMethod(String method) {
         this.currentMethod = method;
     }
@@ -59,6 +52,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     }
 
     private OllirExprResult visitRaw(JmmNode node, Void unused) {
+        types.setCurrentMethod(currentMethod);
         var intType = types.getExprType(node);
         String ollirIntType = ollirTypes.toOllirType(intType);
         String name = switch (node.get("name")) {
@@ -118,6 +112,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     }
 
     private OllirExprResult visitMethodCall(JmmNode node, Void unused) {
+        types.setCurrentMethod(currentMethod);
         StringBuilder call = new StringBuilder(); // temporary for computation
         StringBuilder code = new StringBuilder();
         StringBuilder computation = new StringBuilder();
@@ -160,7 +155,6 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     }
 
     private OllirExprResult visitArrayLength(JmmNode node, Void unused) {
-        types.setCurrentMethod(currentMethod);
         var varName = visit(node.getChild(0));
         String tmp = ollirTypes.nextTemp("tmp");
         StringBuilder computation = new StringBuilder();
