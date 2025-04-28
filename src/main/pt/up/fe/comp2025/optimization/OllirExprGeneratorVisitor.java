@@ -4,10 +4,8 @@ import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
-import pt.up.fe.comp.jmm.ast.PreorderJmmVisitor;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -35,13 +33,6 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         this.ollirTypes = new OptUtils(types);
     }
 
-    public OllirExprGeneratorVisitor(String method, SymbolTable table) {
-        this.currentMethod = method;
-        this.table = table;
-        this.types = new TypeUtils(method, table);
-        this.ollirTypes = new OptUtils(types);
-    }
-
     public void setCurrentMethod(String method) {
         this.currentMethod = method;
     }
@@ -61,6 +52,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     }
 
     private OllirExprResult visitRaw(JmmNode node, Void unused) {
+        types.setCurrentMethod(currentMethod);
         var intType = types.getExprType(node);
         String ollirIntType = ollirTypes.toOllirType(intType);
         String name = switch (node.get("name")) {
@@ -102,16 +94,25 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
     private OllirExprResult visitVarRef(JmmNode node, Void unused) {
 
-        var id = node.get("name");
         types.setCurrentMethod(currentMethod);
+        var id = node.get("name");
         Type type = types.getExprType(node);
         String ollirType = !types.inImports(id) ? ollirTypes.toOllirType(type) : ollirTypes.toOllirType(new Type("import", false));
         String code = id + ollirType;
+
+        if (Objects.equals(node.getParent().getKind(), "AssignStmt") &&
+            table.getFields().stream().anyMatch(f -> f.getName().equals(id))) {
+            var nextTemp = ollirTypes.nextTemp("tmp") + ".i32";
+            String computation = nextTemp + " " + ASSIGN + ollirType + " " + "getField(this, " + code + ")" + ollirType + END_STMT;
+            code = nextTemp + ollirType;
+            return new OllirExprResult(code, computation);
+        }
 
         return new OllirExprResult(code);
     }
 
     private OllirExprResult visitMethodCall(JmmNode node, Void unused) {
+        types.setCurrentMethod(currentMethod);
         StringBuilder call = new StringBuilder(); // temporary for computation
         StringBuilder code = new StringBuilder();
         StringBuilder computation = new StringBuilder();
@@ -154,7 +155,6 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     }
 
     private OllirExprResult visitArrayLength(JmmNode node, Void unused) {
-        types.setCurrentMethod(currentMethod);
         var varName = visit(node.getChild(0));
         String tmp = ollirTypes.nextTemp("tmp");
         StringBuilder computation = new StringBuilder();
@@ -184,9 +184,6 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
     /**
      * Default visitor. Visits every child node and return an empty result.
      *
-     * @param node
-     * @param unused
-     * @return
      */
     private OllirExprResult defaultVisit(JmmNode node, Void unused) {
 

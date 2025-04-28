@@ -1,4 +1,4 @@
-package pt.up.fe.comp2025.optimization.optimize;
+package pt.up.fe.comp2025.optimization.optimizeAST;
 
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.ast.JmmNodeImpl;

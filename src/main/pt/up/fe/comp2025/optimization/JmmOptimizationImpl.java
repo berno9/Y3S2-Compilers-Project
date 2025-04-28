@@ -4,12 +4,12 @@ import pt.up.fe.comp.jmm.analysis.JmmSemanticsResult;
 import pt.up.fe.comp.jmm.ollir.JmmOptimization;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
 import pt.up.fe.comp2025.CompilerConfig;
-import pt.up.fe.comp2025.optimization.optimize.BinaryPropagator;
-import pt.up.fe.comp2025.optimization.optimize.ConstantPropagator;
-import pt.up.fe.comp2025.optimization.optimize.ForwardPropagator;
+import pt.up.fe.comp2025.optimization.optimizeAST.*;
+import pt.up.fe.comp2025.optimization.optimizeOllir.InterferenceGraphBuilder;
+import pt.up.fe.comp2025.optimization.optimizeOllir.LivenessAnalyzer;
+import pt.up.fe.comp2025.optimization.optimizeOllir.RegisterAllocator;
 
 
-import java.sql.SQLOutput;
 import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -47,11 +47,58 @@ public class JmmOptimizationImpl implements JmmOptimization {
 
     @Override
     public OllirResult optimize(OllirResult ollirResult) {
+        var ollir = ollirResult.getOllirClass();
+        var config = ollirResult.getConfig();
 
-        //TODO: Do your OLLIR-based optimizations here
+        // Check if the config has "-r" option
+        if (!config.containsKey("registerAllocation")) {
+            return ollirResult;
+        }
+
+        int registerOption = Integer.parseInt(config.get("registerAllocation"));
+
+        for (var method : ollir.getMethods()) {
+            if (method.isConstructMethod()) continue; // Skip constructors
+            // Analyze liveness
+            var livenessAnalyzer = new LivenessAnalyzer();
+            var livenessResult = livenessAnalyzer.analyze(method);
+            // Build interference graph
+            var interferenceBuilder = new InterferenceGraphBuilder();
+            var interferenceGraph = interferenceBuilder.build(livenessResult, method);
+            // Allocate registers
+            var allocator = new RegisterAllocator();
+
+            int maxRegisters;
+            if (registerOption == -1) {
+                maxRegisters = interferenceGraph.getSize(); // one reg per var
+            } else if (registerOption == 0) {
+                maxRegisters = Integer.MAX_VALUE; // minimize
+            } else {
+                maxRegisters = registerOption;
+            }
+
+            var allocation = allocator.allocate(interferenceGraph.graph, maxRegisters, method);
+            System.out.println("\nRegister Allocation:");
+            for (var entry : allocation.varToRegister.entrySet()) {
+                System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue());
+            }
+            System.out.println("Total registers used: " + allocation.totalRegisters);
+            // Update method's variable table (first for variables that were allocated)
+            for (var entry : allocation.varToRegister.entrySet()) {
+                var varName = entry.getKey();
+                var regNum = entry.getValue();
+                if (method.getVarTable().containsKey(varName)) {
+                    method.getVarTable().get(varName).setVirtualReg(regNum);
+                }
+            }
+
+            System.out.println("\nRegister Allocation on the var table:");
+            for (var entry : method.getVarTable().entrySet()) {
+                System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue().getVirtualReg());
+            }
+        }
 
         return ollirResult;
     }
-
 
 }

@@ -1,4 +1,4 @@
-package pt.up.fe.comp2025.optimization.optimize;
+package pt.up.fe.comp2025.optimization.optimizeAST;
 
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.ast.JmmNodeImpl;
@@ -22,9 +22,15 @@ public class ForwardPropagator extends PreorderJmmVisitor<Void, Void> {
 
     @Override
     protected void buildVisitor() {
+        addVisit(METHOD_DECL, this::visitMethodDecl);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(VAR_REF_EXPR, this::visitVarRefExpr);
         setDefaultVisit((n, u) -> null);
+    }
+
+    private Void visitMethodDecl(JmmNode node, Void unused) {
+        knownCopies.clear();
+        return null;
     }
 
     private Void visitAssignStmt(JmmNode node, Void unused) {
