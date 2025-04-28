@@ -301,7 +301,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
                 .map(this::visit)
                 .forEach(code::append);
 
-        System.out.println("All code: " + code); // use for debugging
+        // System.out.println("All code: " + code); // use for debugging
         return code.toString();
     }
 

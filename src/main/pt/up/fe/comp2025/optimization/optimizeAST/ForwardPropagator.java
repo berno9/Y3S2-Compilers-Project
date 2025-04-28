@@ -1,4 +1,4 @@
-package pt.up.fe.comp2025.optimization.optimize;
+package pt.up.fe.comp2025.optimization.optimizeAST;
 
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.ast.JmmNodeImpl;
@@ -7,17 +7,16 @@ import pt.up.fe.comp.jmm.ast.PreorderJmmVisitor;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static pt.up.fe.comp2025.ast.Kind.*;
 
-public class ConstantPropagator extends PreorderJmmVisitor<Void, Void> {
+public class ForwardPropagator extends PreorderJmmVisitor<Void, Void> {
 
-    protected final Map<String, String> constantValues = new HashMap<>();
+    private final Map<String, String> knownCopies = new HashMap<>();
     private final AtomicBoolean changed;
 
-    public ConstantPropagator(AtomicBoolean changed) {
+    public ForwardPropagator(AtomicBoolean changed) {
         this.changed = changed;
     }
 
@@ -26,22 +25,27 @@ public class ConstantPropagator extends PreorderJmmVisitor<Void, Void> {
         addVisit(METHOD_DECL, this::visitMethodDecl);
         addVisit(ASSIGN_STMT, this::visitAssignStmt);
         addVisit(VAR_REF_EXPR, this::visitVarRefExpr);
-        setDefaultVisit((node, unused) -> null);
+        setDefaultVisit((n, u) -> null);
     }
 
     private Void visitMethodDecl(JmmNode node, Void unused) {
-        constantValues.clear();
+        knownCopies.clear();
         return null;
     }
 
     private Void visitAssignStmt(JmmNode node, Void unused) {
-        String lhs = node.get("variable");
+        String target = node.get("variable");
         JmmNode rhs = node.getChild(0);
 
-        if (Objects.equals(rhs.getKind(), "IntegerLiteral")) {
-            constantValues.put(lhs, rhs.get("name"));
+        if (rhs.getKind().equals("VarRefExpr")) {
+            String rootSource = rhs.get("name");
+            while (knownCopies.containsKey(rootSource)) {
+                rootSource = knownCopies.get(rootSource);
+            }
+
+            knownCopies.put(target, rootSource);
         } else {
-            constantValues.remove(lhs);
+            knownCopies.remove(target);
         }
 
         return null;
@@ -49,13 +53,18 @@ public class ConstantPropagator extends PreorderJmmVisitor<Void, Void> {
 
     private Void visitVarRefExpr(JmmNode node, Void unused) {
         String name = node.get("name");
-        if (constantValues.containsKey(name)) {
+
+        while (knownCopies.containsKey(name)) {
+            name = knownCopies.get(name);
+        }
+
+        if (!name.equals(node.get("name"))) {
             changed.set(true);
-            JmmNode newNode = new JmmNodeImpl(List.of("IntegerLiteral"));
-            newNode.put("name", constantValues.get(name));
+            JmmNode newNode = new JmmNodeImpl(List.of("VarRefExpr"));
+            newNode.put("name", name);
             node.replace(newNode);
         }
+
         return null;
     }
-
 }
