@@ -118,7 +118,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
 
         String methodName = node.get("method");
         var varName = visit(node.getChild(0));
-        if (!List.of("AssignStmt", "ArrayAssign", "ExpressionStmt").contains(node.getParent().getKind())) { // when an auxiliary variable is needed
+        if (List.of("AssignStmt", "ArrayAssign", "ArrayAccess", "MethodCall").contains(node.getParent().getKind())) { // when an auxiliary variable is needed
             String nextTemp = ollirTypes.nextTemp("tmp");
             String ollirType = ollirTypes.toOllirType(types.getExprType(node));
             code.append(nextTemp).append(ollirType);
