@@ -304,9 +304,8 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
         StringBuilder code = new StringBuilder();
 
-        node.getChildren().stream()
-                .map(this::visit)
-                .forEach(code::append);
+        node.getChildren(IMPORT_DECL).stream().map(this::visit).forEach(child -> code.append("import ").append(child).append(END_STMT));
+        node.getChildren(CLASS_DECL).stream().map(this::visit).forEach(code::append);
 
         // System.out.println("All code: " + code); // use for debugging
         return code.toString();
@@ -316,12 +315,13 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         StringBuilder code = new StringBuilder();
         importDecl.getChildren().stream()
                 .map(this::visit)
-                .forEach(child -> code.append("import ").append(child).append(";\n"));
+                .forEach(code::append);
         return code.toString();
     }
 
     private String visitImportName(JmmNode importName, Void unused) {
-        return importName.get("value");
+        return importName.getIndexOfSelf() == 0 ? importName.get("value")
+                : "." + importName.get("value");
     }
 
     private String visitExpression(JmmNode node, Void unused) {
