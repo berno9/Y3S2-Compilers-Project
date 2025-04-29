@@ -83,6 +83,12 @@ public class TypeUtils {
         return symbolTable.getImports().stream().anyMatch(imp -> getLastImport(imp).equals(variableType));
     }
 
+    public boolean isField(String variableName) {
+        return symbolTable.getFields().stream().anyMatch(f -> f.getName().equals(variableName)) &&
+                symbolTable.getParameters(currentMethod).stream().noneMatch(p -> p.getName().equals(variableName)) &&
+                symbolTable.getLocalVariables(currentMethod).stream().noneMatch(l -> l.getName().equals(variableName));
+    }
+
     /**
      * Returns true if two types are different.
      *

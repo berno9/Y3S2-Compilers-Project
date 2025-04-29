@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.Kind.EXPR;
+import static pt.up.fe.comp2025.ast.Kind.PARAM;
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
 /**
@@ -38,6 +39,22 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
         String currentMethod = method.get("funcName");
         typeUtils = new TypeUtils(currentMethod, symbolTable);
+        // check  VarArgs
+        boolean foundVarArgs = false;
+        List<JmmNode> params = method.getChildren(PARAM);
+        for (int i = 0; i < params.size(); i++) {
+            JmmNode param = params.get(i);
+            if (Objects.equals(getType(param.getChild(0)).getName(), "varArgs")) {
+                if (foundVarArgs || i != params.size() - 1) {
+                    addReport(ReportUtils.buildErrorReport(
+                            Stage.SEMANTIC,
+                            method,
+                            "VarArgs must only be the last parameter" + param
+                    ));
+                }
+                foundVarArgs = true;
+            }
+        }
         return null;
     }
 
@@ -147,7 +164,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         // Method arguments must be of the correct type and correct length (according to varArgs)
         List<JmmNode> arguments = callNode.getChildren(EXPR).subList(1, callNode.getChildren(EXPR).size());
         List<Symbol> params = symbolTable.getParameters(method);
-        if (arguments.isEmpty() && params != null || params == null && !arguments.isEmpty()) {
+        if (arguments.isEmpty() && !params.isEmpty() || params.isEmpty() && !arguments.isEmpty()) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
