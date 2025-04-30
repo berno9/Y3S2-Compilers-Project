@@ -14,7 +14,7 @@ public class InterferenceGraphBuilder {
 
     public static class InterferenceGraph {
         public final Map<String, Set<String>> graph = new HashMap<>();
-        public final Map<String, Set<String>> replacements = new HashMap<>();
+        //public final Map<String, Set<String>> replacements = new HashMap<>();
 
         public void addNode(String node) {
             graph.putIfAbsent(node, new HashSet<>());
@@ -49,21 +49,22 @@ public class InterferenceGraphBuilder {
     }
 
     public InterferenceGraph build(LivenessResult liveness, Method method) {
-
-
-
         InterferenceGraph graph = new InterferenceGraph();
-        for (Map.Entry<Instruction, Set<String>> entry : liveness.out.entrySet()) {
-            List<String> vars = new ArrayList<>(entry.getValue());
 
-            for (String var1 : vars) {
-                graph.addNode(var1);
-                for (String var2 : vars) {
-                    graph.addEdge(var1, var2);
+        for (Instruction inst : method.getInstructions()) {
+            Set<String> def = computeDef(inst);
+            Set<String> liveOut = liveness.out.get(inst);
+
+            for (String d : def) {
+                graph.addNode(d);
+                for (String l : liveOut) {
+                    if (!d.equals(l)) {
+                        graph.addEdge(d, l);
+                    }
                 }
             }
         }
-        graph.print();
         return graph;
     }
+
 }

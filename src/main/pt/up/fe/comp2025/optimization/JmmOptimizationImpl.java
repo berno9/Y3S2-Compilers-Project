@@ -1,5 +1,6 @@
 package pt.up.fe.comp2025.optimization;
 
+import org.specs.comp.ollir.Method;
 import pt.up.fe.comp.jmm.analysis.JmmSemanticsResult;
 import pt.up.fe.comp.jmm.ollir.JmmOptimization;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
@@ -57,7 +58,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
 
         int registerOption = Integer.parseInt(config.get("registerAllocation"));
 
-        for (var method : ollir.getMethods()) {
+        for (Method method : ollir.getMethods()) {
             if (method.isConstructMethod()) continue; // Skip constructors
             // Analyze liveness
             var livenessAnalyzer = new LivenessAnalyzer();
@@ -65,9 +66,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
             // Build interference graph
             var interferenceBuilder = new InterferenceGraphBuilder();
             var interferenceGraph = interferenceBuilder.build(livenessResult, method);
-            // Allocate registers
-            var allocator = new RegisterAllocator();
-
+            // Handle specifications
             int maxRegisters;
             if (registerOption == -1) {
                 maxRegisters = interferenceGraph.getSize(); // one reg per var
@@ -76,14 +75,10 @@ public class JmmOptimizationImpl implements JmmOptimization {
             } else {
                 maxRegisters = registerOption;
             }
-
+            // Allocate registers
+            var allocator = new RegisterAllocator();
             var allocation = allocator.allocate(interferenceGraph.graph, maxRegisters, method);
-            System.out.println("\nRegister Allocation:");
-            for (var entry : allocation.varToRegister.entrySet()) {
-                System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue());
-            }
-            System.out.println("Total registers used: " + allocation.totalRegisters);
-            // Update method's variable table (first for variables that were allocated)
+            // Update method's variable table
             for (var entry : allocation.varToRegister.entrySet()) {
                 var varName = entry.getKey();
                 var regNum = entry.getValue();
@@ -91,14 +86,22 @@ public class JmmOptimizationImpl implements JmmOptimization {
                     method.getVarTable().get(varName).setVirtualReg(regNum);
                 }
             }
-
-            System.out.println("\nRegister Allocation on the var table:");
-            for (var entry : method.getVarTable().entrySet()) {
-                System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue().getVirtualReg());
-            }
+            // debugVarTable(allocation, method);
         }
 
         return ollirResult;
+    }
+
+    public void debugVarTable(RegisterAllocator.AllocationResult allocation, Method method) {
+        System.out.println("\nRegister Allocation:");
+        for (var entry : allocation.varToRegister.entrySet()) {
+            System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue());
+        }
+        System.out.println("Total registers used: " + allocation.totalRegisters);
+        System.out.println("\nRegister Allocation on the var table:");
+        for (var entry : method.getVarTable().entrySet()) {
+            System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue().getVirtualReg());
+        }
     }
 
 }
