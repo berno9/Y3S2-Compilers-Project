@@ -61,7 +61,7 @@ public class TypeUtils {
     }
 
     /**
-     * Returns every but the last import from a String of chained imports.
+     * Returns all but the last import from a String of chained imports.
      */
     public static String getBeforeLastImport(String str) {
         int lastDot = str.lastIndexOf(".");
@@ -81,6 +81,22 @@ public class TypeUtils {
      */
     public boolean inImports(String variableType) {
         return symbolTable.getImports().stream().anyMatch(imp -> getLastImport(imp).equals(variableType));
+    }
+
+    /**
+     * Returns true if a variable is a field.
+     */
+    public boolean isField(String variableName) {
+        return symbolTable.getFields().stream().anyMatch(f -> f.getName().equals(variableName)) &&
+                symbolTable.getParameters(currentMethod).stream().noneMatch(p -> p.getName().equals(variableName)) &&
+                symbolTable.getLocalVariables(currentMethod).stream().noneMatch(l -> l.getName().equals(variableName));
+    }
+
+    /**
+     * Returns true if a called method exists in its class.
+     */
+    public boolean methodInClass(String methodName) {
+        return symbolTable.getMethods().contains(methodName);
     }
 
     /**
@@ -110,19 +126,11 @@ public class TypeUtils {
                 return List.of("+", "-", "*", "/").contains(operator) ? new Type("int", false)
                         : new Type("boolean", false); // '>' and '<' require int operands but return a boolean
             case "MethodCall":
-                var firstChild = exprNode.getChild(0);
-                while (!Objects.equals(firstChild.getKind(), "VarRefExpr") && !firstChild.getChildren().isEmpty()) {
-                    firstChild = firstChild.getChild(0);
+                String methodName = exprNode.get("method"); // get type of rightmost method call
+                if (methodInClass(methodName)) {
+                    return symbolTable.getReturnType(methodName);
                 }
-                String calleeType = getExprType(firstChild).getName();
-                boolean isImported = inImports(calleeType);
-                boolean extendsImport = Objects.equals(calleeType, symbolTable.getClassName()) &&
-                        symbolTable.getSuper() != null && inImports(symbolTable.getSuper());
-                if (isImported || extendsImport) {
-                    return new Type("import", false); // if variable is of imported type, automatically works
-                }
-                Type methodType = symbolTable.getReturnType(exprNode.get("method"));
-                return Objects.requireNonNullElseGet(methodType, () -> new Type("wrong2", false));
+                return new Type("import", false); // otherwise, it's imported
             case "ParenthesizedExpr": // Recurse further down
                 return getExprType(exprNode.getChild(0));
             case "NewIntArray", "ArrayInitializer":

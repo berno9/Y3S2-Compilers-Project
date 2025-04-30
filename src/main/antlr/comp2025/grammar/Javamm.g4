@@ -79,7 +79,7 @@ expr
     | name='true'                                      #Boolean
     | name='false'                                     #Boolean
     | name=ID                                     #VarRefExpr
-    | 'this'                                      #ThisExpr
+    | name='this'                                      #ThisExpr
     ;
 
 

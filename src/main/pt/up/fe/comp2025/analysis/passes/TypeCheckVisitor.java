@@ -10,10 +10,12 @@ import pt.up.fe.comp2025.ast.Kind;
 import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp2025.utils.ReportUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.Kind.EXPR;
+import static pt.up.fe.comp2025.ast.Kind.PARAM;
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
 
 /**
@@ -38,6 +40,22 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
         String currentMethod = method.get("funcName");
         typeUtils = new TypeUtils(currentMethod, symbolTable);
+        // check  VarArgs
+        boolean foundVarArgs = false;
+        List<JmmNode> params = method.getChildren(PARAM);
+        for (int i = 0; i < params.size(); i++) {
+            JmmNode param = params.get(i);
+            if (Objects.equals(getType(param.getChild(0)).getName(), "varArgs")) {
+                if (foundVarArgs || i != params.size() - 1) {
+                    addReport(ReportUtils.buildErrorReport(
+                            Stage.SEMANTIC,
+                            method,
+                            "VarArgs must only be the last parameter: " + param
+                    ));
+                }
+                foundVarArgs = true;
+            }
+        }
         return null;
     }
 
@@ -120,20 +138,22 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
         Type variableType = typeUtils.getExprType(variable);
         if (!Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
-                !typeUtils.inImports(variableType.getName())) {
+                !typeUtils.inImports(variableType.getName()) &&
+                !typeUtils.inImports(variable.get("name"))) { // variable either is an import or of import type
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
-                    "Tried to call a method on a non-declared object: " + variableType.getName()
+                    "Tried to call a method on a non-declared object: " + variable
             ));
         }
         // method must be of class or imported
         String method = callNode.get("method");
-        boolean methodInClass = symbolTable.getMethods().contains(method);
+        boolean methodInClass = typeUtils.methodInClass(method);
         boolean extendsImport = Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
                 symbolTable.getSuper() != null && typeUtils.inImports(symbolTable.getSuper());
+        boolean otherImportCase = typeUtils.inImports(variable.get("name"));
         // method works if variable is imported
-        if ((typeUtils.inImports(variableType.getName()) || extendsImport) && !methodInClass) {
+        if ((typeUtils.inImports(variableType.getName()) || extendsImport || otherImportCase) && !methodInClass) {
             return null;
         }
         boolean methodImported = typeUtils.inImports(symbolTable.getSuper());
@@ -146,8 +166,9 @@ public class TypeCheckVisitor extends AnalysisVisitor {
         }
         // Method arguments must be of the correct type and correct length (according to varArgs)
         List<JmmNode> arguments = callNode.getChildren(EXPR).subList(1, callNode.getChildren(EXPR).size());
-        List<Symbol> params = symbolTable.getParameters(method);
-        if (arguments.isEmpty() && params != null || params == null && !arguments.isEmpty()) {
+        List<Symbol> params = typeUtils.methodInClass(method) ? symbolTable.getParameters(method)
+                : new ArrayList<>();
+        if (arguments.isEmpty() && !params.isEmpty() || params.isEmpty() && !arguments.isEmpty()) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,

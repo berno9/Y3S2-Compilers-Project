@@ -4,6 +4,7 @@ import pt.up.fe.comp.jmm.analysis.table.SymbolTable;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp.jmm.report.Stage;
 import pt.up.fe.comp2025.analysis.AnalysisVisitor;
+import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp2025.utils.ReportUtils;
 
 import java.util.HashSet;
@@ -78,6 +79,8 @@ public class DuplicateVisitor extends AnalysisVisitor {
     }
 
     private Void checkParamsAndLocals(JmmNode methodNode, SymbolTable symbolTable) {
+        TypeUtils typeutils = new TypeUtils(methodNode.get("funcName"), symbolTable);
+
         Set<String> seenParams = new HashSet<>();
         for (JmmNode param : methodNode.getChildren(PARAM)) {
             if (!seenParams.add(param.get("paramName"))) {
@@ -90,7 +93,7 @@ public class DuplicateVisitor extends AnalysisVisitor {
             }
         }
         for (JmmNode local : methodNode.getChildren(VAR_DECL)) { // locals must be distinct from themselves and params
-            boolean isField = symbolTable.getFields().stream().anyMatch(f -> f.getName().equals(local.get("fieldName")));
+            boolean isField = typeutils.isField(local.get("fieldName"));
             if (Objects.equals(methodNode.get("funcName"), "main") && isField) {
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
