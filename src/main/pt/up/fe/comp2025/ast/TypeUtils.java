@@ -83,6 +83,16 @@ public class TypeUtils {
         return symbolTable.getImports().stream().anyMatch(imp -> getLastImport(imp).equals(variableType));
     }
 
+    public boolean isDeclared(JmmNode node) {
+        while (!node.hasAttribute("name")) {
+            node = node.getChild(0);
+        }
+        var name = node.get("name");
+        return symbolTable.getFields().stream().anyMatch(f -> f.getName().equals(name)) ||
+                symbolTable.getParameters(currentMethod).stream().anyMatch(p -> p.getName().equals(name)) ||
+                symbolTable.getLocalVariables(currentMethod).stream().anyMatch(l -> l.getName().equals(name));
+    }
+
     /**
      * Returns true if a variable is a field.
      */

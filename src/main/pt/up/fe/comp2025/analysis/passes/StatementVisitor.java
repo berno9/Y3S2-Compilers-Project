@@ -28,6 +28,14 @@ public class StatementVisitor extends AnalysisVisitor {
     private Void getMethodName(JmmNode method, SymbolTable symbolTable) {
         String currentMethod = method.get("funcName");
         typeUtils = new TypeUtils(currentMethod, symbolTable);
+        if (Objects.equals(method.getKind(), "MainMethod") &&
+                !Objects.equals(method.get("funcName"), "main")) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    method,
+                    "Syntax error in main method: " + method.get("funcName")
+            ));
+        }
         return null;
     }
 
