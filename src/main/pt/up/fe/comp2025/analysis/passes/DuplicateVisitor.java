@@ -39,7 +39,7 @@ public class DuplicateVisitor extends AnalysisVisitor {
                 String lastImport2 = getLastImport(import2);
 
                 if (lastImport1.equals(lastImport2)) { // Same last import
-                    if (!getBeforeLastImport(import1).equals(getBeforeLastImport(import2))) {
+                    if (getBeforeLastImport(import1).equals(getBeforeLastImport(import2))) {
                         addReport(ReportUtils.buildErrorReport(
                                 Stage.SEMANTIC,
                                 rootNode,

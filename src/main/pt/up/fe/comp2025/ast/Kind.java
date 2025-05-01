@@ -41,7 +41,9 @@ public enum Kind {
     ARRAY_LENGTH,
     INTEGER_LITERAL,
     BOOLEAN,
-    VAR_REF_EXPR;
+    VAR_REF_EXPR,
+    THIS_EXPR,
+    PARENTHESIZED_EXPR;
 
 
 
