@@ -49,6 +49,9 @@ public class OptUtils {
         if (type.isArray()) {
             return ".array.i32";
         }
+        if (type.getName().equals("varArgs")) {
+            return ".array.i32";
+        }
         return toOllirType(type.getName());
     }
 
