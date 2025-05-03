@@ -174,10 +174,20 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         }
         // visit parameters
         List<JmmNode> params = node.getChildren(EXPR).subList(1, node.getChildren(EXPR).size());
-        for (JmmNode param : params) {
-            var result = visit(param);
-            computation_this.append(", ").append(result.getCode());
-            computation_others.append(result.getComputation()).append("\n");
+        var paramList = table.getParameters(methodName);
+        boolean isVarArgs = paramList != null &&
+                paramList.size() == 1 &&
+                paramList.getFirst().getType().getName().equals("varArgs");
+        if (isVarArgs) {
+            var arrayResult = visitVarArgs(params);
+            computation_others.append(arrayResult.getComputation());
+            computation_this.append(", ").append(arrayResult.getCode());
+        } else {
+            for (JmmNode param : params) {
+                var result = visit(param);
+                computation_this.append(", ").append(result.getCode());
+                computation_others.append(result.getComputation()).append("\n");
+            }
         }
         computation_this.append(")");
         // build return type
@@ -228,6 +238,25 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         computation.append("invokespecial(").append(nextTemp).append(objectName).append(", \"").append("<init>\").V").append(END_STMT);
         return new OllirExprResult(code, computation);
     }
+
+    private OllirExprResult visitVarArgs(List<JmmNode> params) {
+        StringBuilder computation = new StringBuilder();
+        String arrayTemp = ollirTypes.nextTemp("tmp");
+        String arrayType = ".array.i32";
+
+        computation.append(arrayTemp).append(arrayType).append(" :=.array.i32 new(array, ")
+                .append(params.size()).append(".i32).array.i32;\n");
+
+        for (int i = 0; i < params.size(); i++) {
+            var paramResult = visit(params.get(i));
+            computation.append(paramResult.getComputation());
+            computation.append(arrayTemp).append("[").append(i).append(".i32]").append(".i32 :=.i32 ")
+                    .append(paramResult.getCode()).append(";\n");
+        }
+
+        return new OllirExprResult(arrayTemp + arrayType, computation);
+    }
+
 
     /**
      * Default visitor. Visits every child node and return an empty result.
