@@ -6,6 +6,8 @@ import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.specs.util.collections.AccumulatorMap;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
 
+import java.util.Objects;
+
 import static pt.up.fe.comp2025.ast.Kind.TYPE;
 
 /**
@@ -46,7 +48,7 @@ public class OptUtils {
     }
 
     public String toOllirType(Type type) {
-        if (type.isArray()) {
+        if (type.isArray() || Objects.equals(type.getName(), "varArgs")) {
             return ".array.i32";
         }
         return toOllirType(type.getName());

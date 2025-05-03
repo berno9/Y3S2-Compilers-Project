@@ -1,6 +1,7 @@
 package pt.up.fe.comp2025.optimization;
 
 import org.specs.comp.ollir.Method;
+import org.specs.comp.ollir.inst.Instruction;
 import pt.up.fe.comp.jmm.analysis.JmmSemanticsResult;
 import pt.up.fe.comp.jmm.ollir.JmmOptimization;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
@@ -86,18 +87,26 @@ public class JmmOptimizationImpl implements JmmOptimization {
                     method.getVarTable().get(varName).setVirtualReg(regNum);
                 }
             }
-            // debugVarTable(allocation, method);
+            debugVarTable(livenessResult, interferenceGraph, allocation, method);
         }
 
         return ollirResult;
     }
 
-    public void debugVarTable(RegisterAllocator.AllocationResult allocation, Method method) {
-        System.out.println("\nRegister Allocation:");
+    public void debugVarTable(LivenessAnalyzer.LivenessResult livenessResult,
+            InterferenceGraphBuilder.InterferenceGraph graph,
+                              RegisterAllocator.AllocationResult allocation, Method method) {
+        for (Instruction inst : method.getInstructions()) {
+            System.out.println("For instruction: " + inst);
+            System.out.println("Liveness in: " + livenessResult.in.get(inst));
+            System.out.println("Liveness out: " + livenessResult.out.get(inst));
+        }
+        graph.print();
+        /*System.out.println("\nRegister Allocation:");
         for (var entry : allocation.varToRegister.entrySet()) {
             System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue());
         }
-        System.out.println("Total registers used: " + allocation.totalRegisters);
+        System.out.println("Total registers used: " + allocation.totalRegisters);*/
         System.out.println("\nRegister Allocation on the var table:");
         for (var entry : method.getVarTable().entrySet()) {
             System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue().getVirtualReg());

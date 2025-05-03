@@ -218,17 +218,18 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitCondition(JmmNode node, Void unused) {
         var condition = exprVisitor.visit(node.getChild(0));
+        String conditionStmt = visit(node.getChild(1));
+        String elseStmt = visit(node.getChild(2));
+
         String conditionComp = condition.getComputation();
         String conditionCode = condition.getCode();
         StringBuilder code = new StringBuilder(conditionComp);
         String then = ollirTypes.nextTemp("then");
         code.append("if (").append(conditionCode).append(") goto ").append(then).append(END_STMT);
-        String elseStmt = visit(node.getChild(2));
         code.append(elseStmt);
         String endif = ollirTypes.nextTemp("endif");
         code.append("goto ").append(endif).append(END_STMT);
         code.append(then).append(":\n");
-        String conditionStmt = visit(node.getChild(1));
         code.append(conditionStmt);
         code.append(endif).append(":\n");
         return code.toString();

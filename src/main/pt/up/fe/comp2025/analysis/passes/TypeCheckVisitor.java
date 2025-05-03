@@ -180,7 +180,7 @@ public class TypeCheckVisitor extends AnalysisVisitor {
             return null;
         }
         boolean cond1 = Objects.equals(params.getLast().getType().getName(), "varArgs") &&
-                arguments.size() < params.size();
+                arguments.size() < params.size() - 1;
         boolean cond2 = !Objects.equals(params.getLast().getType().getName(), "varArgs") &&
                 arguments.size() != params.size();
         if (cond1 || cond2) {
