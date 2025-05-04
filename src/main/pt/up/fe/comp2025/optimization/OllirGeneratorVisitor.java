@@ -6,10 +6,12 @@ import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.ast.TypeUtils;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static pt.up.fe.comp2025.ast.Kind.*;
+import static pt.up.fe.comp2025.ast.TypeUtils.getType;
 
 /**
  * Generates OLLIR code from JmmNodes that are not expressions.
@@ -173,7 +175,16 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         if (Objects.equals(name, "main")) {
             code.append("static ");
         }
-        code.append(name);
+        if (node.getChildren(PARAM).stream().
+                anyMatch(p -> Objects.equals(getType(p.getChild(0)).getName(), "varArgs"))) {
+            code.append("varArgs ");
+        }
+        if (List.of("varargs", "final", "protected", "private", "ret").contains(name)) {
+            code.append("\"").append(name).append("\"");
+        } else {
+            code.append(name);
+        }
+
 
         // params
         code.append("(");
