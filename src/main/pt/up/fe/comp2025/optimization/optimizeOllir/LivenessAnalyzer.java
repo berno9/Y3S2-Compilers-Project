@@ -28,6 +28,7 @@ public class LivenessAnalyzer {
             result.out.put(inst, new HashSet<>());
         }
 
+
         boolean changed;
         do {
             changed = false;
@@ -39,7 +40,7 @@ public class LivenessAnalyzer {
 
                 // OUT[n] = Union of IN[s] for all successors s of n
                 Set<String> newOut = new HashSet<>();
-                for (Instruction succ : getSuccessors(i, instructions)) {
+                for (Instruction succ : inst.getSuccessorsAsInst()) { // teacher's update
                     newOut.addAll(result.in.get(succ));
                 }
                 result.out.put(inst, newOut);
@@ -115,21 +116,5 @@ public class LivenessAnalyzer {
 
     private Set<String> collectVars(Instruction inst) {
         return computeUse(inst); // reuse use logic for sub-expressions
-    }
-
-    private List<Instruction> getSuccessors(int index, List<Instruction> instructions) {
-        List<Instruction> successors = new ArrayList<>();
-
-        Instruction inst = instructions.get(index);
-        if (inst.getInstType() == InstructionType.BRANCH) {
-            // Simplified: fallthrough + branch target (we'd need actual labels to be precise)
-            if (index + 1 < instructions.size()) {
-                successors.add(instructions.get(index + 1));
-            }
-        } else if (index + 1 < instructions.size()) {
-            successors.add(instructions.get(index + 1));
-        }
-
-        return successors;
     }
 }
