@@ -25,7 +25,15 @@ public class RegisterAllocator {
         localVars.sort((v1, v2) ->
                 Integer.compare(interferenceGraph.get(v2).size(), interferenceGraph.get(v1).size()));
 
+        Set<String> parameterNames = new HashSet<>();
+        for (Element param : method.getParams()) {
+            parameterNames.add(((Operand)param).getName());
+        }
+
         for (String var : localVars) {
+            if (parameterNames.contains(var)) {
+                continue;
+            }
             Set<Integer> forbidden = new HashSet<>();
             for (String neighbor : interferenceGraph.get(var)) {
                 if (allocation.containsKey(neighbor)) {
@@ -33,12 +41,12 @@ public class RegisterAllocator {
                 }
             }
             // Find the lowest available register
-            int reg = method.getVarTable().size() - localVars.size(); // method.getParams().size() + 1;
+            int reg = method.getParams().size() + 1; // method.getVarTable().size() - localVars.size();
             while (forbidden.contains(reg)) {
                 reg++;
             }
 
-            if (maxRegisters > 0 && reg >= maxRegisters) {
+            if (maxRegisters > 0 && reg >= maxRegisters + method.getVarTable().size() - localVars.size()) {
                 System.err.println("Cannot allocate with only " + maxRegisters +
                         " registers.");
             }

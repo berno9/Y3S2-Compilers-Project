@@ -28,7 +28,6 @@ public class LivenessAnalyzer {
             result.out.put(inst, new HashSet<>());
         }
 
-        Map<Instruction, List<Instruction>> successorMap = buildSuccessorMap(method);
 
         boolean changed;
         do {
@@ -41,13 +40,8 @@ public class LivenessAnalyzer {
 
                 // OUT[n] = Union of IN[s] for all successors s of n
                 Set<String> newOut = new HashSet<>();
-                List<Instruction> successors = successorMap.get(inst);
-                if (successors != null) {
-                    for (Instruction succ : successors) {
-                        if (result.in.containsKey(succ)) {
-                            newOut.addAll(result.in.get(succ));
-                        }
-                    }
+                for (Instruction succ : inst.getSuccessorsAsInst()) { // teacher's update
+                    newOut.addAll(result.in.get(succ));
                 }
                 result.out.put(inst, newOut);
 
@@ -65,28 +59,6 @@ public class LivenessAnalyzer {
         } while (changed);
 
         return result;
-    }
-
-    private Map<Instruction, List<Instruction>> buildSuccessorMap(Method method) {
-        Map<Instruction, List<Instruction>> successorMap = new HashMap<>();
-        List<Instruction> instructions = method.getInstructions();
-
-        for (Instruction inst : instructions) {
-            List<Instruction> successorInstructions = new ArrayList<>();
-
-            List<Node> successorNodes = inst.getSuccessors();
-
-            for (Node node : successorNodes) {
-                if (node instanceof Instruction) {
-                    successorInstructions.add((Instruction) node);
-                } else {
-                    System.err.println("Warning: Successor node is not an Instruction: " + node.getNodeType());
-                }
-            }
-            successorMap.put(inst, successorInstructions);
-        }
-
-        return successorMap;
     }
 
     private Set<String> computeUse(Instruction inst) {

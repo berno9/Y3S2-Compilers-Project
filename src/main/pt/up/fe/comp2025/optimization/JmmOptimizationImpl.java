@@ -50,7 +50,6 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public OllirResult optimize(OllirResult ollirResult) {
         var ollir = ollirResult.getOllirClass();
-        ollir.buildCFGs();
         var config = ollirResult.getConfig();
 
         // Check if the config has "-r" option
@@ -62,6 +61,8 @@ public class JmmOptimizationImpl implements JmmOptimization {
 
         for (Method method : ollir.getMethods()) {
             if (method.isConstructMethod()) continue; // Skip constructors
+            method.buildCFG();
+            method.buildVarTable();
             // Analyze liveness
             var livenessAnalyzer = new LivenessAnalyzer();
             var livenessResult = livenessAnalyzer.analyze(method);
@@ -102,12 +103,12 @@ public class JmmOptimizationImpl implements JmmOptimization {
             System.out.println("Liveness in: " + livenessResult.in.get(inst));
             System.out.println("Liveness out: " + livenessResult.out.get(inst));
         }
-        graph.print();
         System.out.println("\nRegister Allocation:");
         for (var entry : allocation.varToRegister.entrySet()) {
             System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue());
         }
         System.out.println("Total registers used: " + allocation.totalRegisters);*/
+        graph.print();
         System.out.println("\nRegister Allocation on the var table:");
         for (var entry : method.getVarTable().entrySet()) {
             System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue().getVirtualReg());
