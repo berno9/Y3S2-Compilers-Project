@@ -39,8 +39,8 @@ public class RegisterAllocator {
             }
 
             if (maxRegisters > 0 && reg >= maxRegisters) {
-                //throw new RuntimeException("Cannot allocate with only " + maxRegisters +
-                  //      " registers, need more!");
+                System.err.println("Cannot allocate with only " + maxRegisters +
+                        " registers.");
             }
 
             allocation.put(var, reg);

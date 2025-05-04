@@ -88,7 +88,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
                     method.getVarTable().get(varName).setVirtualReg(regNum);
                 }
             }
-            // debugVarTable(livenessResult, interferenceGraph, allocation, method);
+            debugVarTable(livenessResult, interferenceGraph, allocation, method);
         }
 
         return ollirResult;
@@ -97,13 +97,13 @@ public class JmmOptimizationImpl implements JmmOptimization {
     public void debugVarTable(LivenessAnalyzer.LivenessResult livenessResult,
             InterferenceGraphBuilder.InterferenceGraph graph,
                               RegisterAllocator.AllocationResult allocation, Method method) {
-        for (Instruction inst : method.getInstructions()) {
+        /*for (Instruction inst : method.getInstructions()) {
             System.out.println("For instruction: " + inst);
             System.out.println("Liveness in: " + livenessResult.in.get(inst));
             System.out.println("Liveness out: " + livenessResult.out.get(inst));
         }
         graph.print();
-        /*System.out.println("\nRegister Allocation:");
+        System.out.println("\nRegister Allocation:");
         for (var entry : allocation.varToRegister.entrySet()) {
             System.out.println("Variable " + entry.getKey() + " -> Register " + entry.getValue());
         }
