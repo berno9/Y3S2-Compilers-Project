@@ -53,6 +53,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         addVisit(NEW_INT_ARRAY, this::visitNewIntArray);
         addVisit(ARRAY_LENGTH, this::visitArrayLength);
         addVisit(ARRAY_ACCESS, this::visitArrayAccess);
+        addVisit(ARRAY_INITIALIZER, this::visitArrayInitializer);
         addVisit(NEW_OBJECT, this::visitNewObject);
 //        setDefaultVisit(this::defaultVisit);
     }
@@ -254,6 +255,22 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         String tmp = ollirTypes.nextTemp("tmp") + ".i32";
         computation.append(tmp).append(SPACE).append(ASSIGN).append(".i32 ").append(arrayChild.getCode()).append("[").append(indexChild.getCode()).append("]").append(".i32").append(END_STMT);
         return new OllirExprResult(tmp, computation);
+    }
+
+    private OllirExprResult visitArrayInitializer(JmmNode node, Void unused) {
+        StringBuilder computation = new StringBuilder();
+        String tmp = ollirTypes.nextTemp("tmp");
+        String type = ".array.i32"; // no need to compute via toOllirType
+        List<JmmNode> children = node.getChildren(EXPR);
+        computation.append(tmp).append(type).append(SPACE).append(ASSIGN).append(type).append(" new(array, ")
+                .append(children.size()).append(".i32").append(")").append(type).append(END_STMT);
+        for (JmmNode child : children) {
+            OllirExprResult result = visit(child);
+            computation.append(result.getComputation());
+            computation.append(tmp).append("[").append(child.getIndexOfSelf()).append(".i32").append("]").append(SPACE)
+                    .append(ASSIGN).append(".i32").append(SPACE).append(result.getCode()).append(END_STMT);
+        }
+        return new OllirExprResult(tmp + type, computation);
     }
 
     private OllirExprResult visitNewObject(JmmNode node, Void unused) {
