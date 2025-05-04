@@ -177,7 +177,7 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         }
         if (node.getChildren(PARAM).stream().
                 anyMatch(p -> Objects.equals(getType(p.getChild(0)).getName(), "varArgs"))) {
-            code.append("varArgs ");
+            code.append("varargs ");
         }
         if (List.of("varargs", "final", "protected", "private", "ret").contains(name)) {
             code.append("\"").append(name).append("\"");
