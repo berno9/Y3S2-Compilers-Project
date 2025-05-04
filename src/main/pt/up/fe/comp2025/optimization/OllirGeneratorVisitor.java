@@ -160,33 +160,21 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         StringBuilder code = new StringBuilder(".method ");
 
         boolean isPublic = node.getBoolean("isPublic", false);
-        boolean hasVarArgs = node.getChildren(PARAM).stream()
-                .anyMatch(param -> {
-                    var typeNode = param.getChild(0);
-                    return typeNode.hasAttribute("isVarArgs") && Boolean.parseBoolean(typeNode.get("isVarArgs"));
-                });
-        var name = node.get("funcName");
-        if (Objects.equals(name, "main")) {
-            code.append("static ");
-        }
+
         if (isPublic) {
             code.append("public ");
         }
-        if (hasVarArgs) {
-            code.append("varargs ");
-        }
+
         // name
+        var name = node.get("funcName");
         currentMethod = name;
         this.types.setCurrentMethod(currentMethod);
         this.exprVisitor.setCurrentMethod(currentMethod);
         if (Objects.equals(name, "main")) {
             code.append("static ");
         }
-        if (isOllirKeyword(name)) {
-            code.append("\"").append(name).append("\"");
-        } else {
-            code.append(name);
-        }
+        code.append(name);
+
         // params
         code.append("(");
         if (Objects.equals(name, "main")) { // main has no parameter children
@@ -230,17 +218,18 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
 
     private String visitCondition(JmmNode node, Void unused) {
         var condition = exprVisitor.visit(node.getChild(0));
+        String conditionStmt = visit(node.getChild(1));
+        String elseStmt = visit(node.getChild(2));
+
         String conditionComp = condition.getComputation();
         String conditionCode = condition.getCode();
         StringBuilder code = new StringBuilder(conditionComp);
         String then = ollirTypes.nextTemp("then");
         code.append("if (").append(conditionCode).append(") goto ").append(then).append(END_STMT);
-        String elseStmt = visit(node.getChild(2));
         code.append(elseStmt);
         String endif = ollirTypes.nextTemp("endif");
         code.append("goto ").append(endif).append(END_STMT);
         code.append(then).append(":\n");
-        String conditionStmt = visit(node.getChild(1));
         code.append(conditionStmt);
         code.append(endif).append(":\n");
         return code.toString();
@@ -340,14 +329,6 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var result = exprVisitor.visit(node.getChild(0));
         return result.getComputation() + result.getCode();
     }
-
-    private boolean isOllirKeyword(String name) {
-        return switch (name) {
-            case "varargs", "public", "private", "protected", "static", "final", "class", "construct", "ret" -> true;
-            default -> false;
-        };
-    }
-
 
     /**
      * Default visitor. Visits every child node and return an empty string.
