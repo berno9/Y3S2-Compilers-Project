@@ -33,7 +33,7 @@ public class RegisterAllocator {
                 }
             }
             // Find the lowest available register
-            int reg = method.getParams().size() + 1; // method.getVarTable().size() - localVars.size()
+            int reg = method.getVarTable().size() - localVars.size(); // method.getParams().size() + 1;
             while (forbidden.contains(reg)) {
                 reg++;
             }

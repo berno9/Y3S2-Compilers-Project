@@ -28,6 +28,8 @@ public class LivenessAnalyzer {
             result.out.put(inst, new HashSet<>());
         }
 
+        Map<Instruction, List<Instruction>> successorMap = buildSuccessorMap(method);
+
         boolean changed;
         do {
             changed = false;
@@ -39,8 +41,13 @@ public class LivenessAnalyzer {
 
                 // OUT[n] = Union of IN[s] for all successors s of n
                 Set<String> newOut = new HashSet<>();
-                for (Instruction succ : getSuccessors(i, instructions)) {
-                    newOut.addAll(result.in.get(succ));
+                List<Instruction> successors = successorMap.get(inst);
+                if (successors != null) {
+                    for (Instruction succ : successors) {
+                        if (result.in.containsKey(succ)) {
+                            newOut.addAll(result.in.get(succ));
+                        }
+                    }
                 }
                 result.out.put(inst, newOut);
 
@@ -58,6 +65,28 @@ public class LivenessAnalyzer {
         } while (changed);
 
         return result;
+    }
+
+    private Map<Instruction, List<Instruction>> buildSuccessorMap(Method method) {
+        Map<Instruction, List<Instruction>> successorMap = new HashMap<>();
+        List<Instruction> instructions = method.getInstructions();
+
+        for (Instruction inst : instructions) {
+            List<Instruction> successorInstructions = new ArrayList<>();
+
+            List<Node> successorNodes = inst.getSuccessors();
+
+            for (Node node : successorNodes) {
+                if (node instanceof Instruction) {
+                    successorInstructions.add((Instruction) node);
+                } else {
+                    System.err.println("Warning: Successor node is not an Instruction: " + node.getNodeType());
+                }
+            }
+            successorMap.put(inst, successorInstructions);
+        }
+
+        return successorMap;
     }
 
     private Set<String> computeUse(Instruction inst) {
@@ -115,21 +144,5 @@ public class LivenessAnalyzer {
 
     private Set<String> collectVars(Instruction inst) {
         return computeUse(inst); // reuse use logic for sub-expressions
-    }
-
-    private List<Instruction> getSuccessors(int index, List<Instruction> instructions) {
-        List<Instruction> successors = new ArrayList<>();
-
-        Instruction inst = instructions.get(index);
-        if (inst.getInstType() == InstructionType.BRANCH) {
-            // Simplified: fallthrough + branch target (we'd need actual labels to be precise)
-            if (index + 1 < instructions.size()) {
-                successors.add(instructions.get(index + 1));
-            }
-        } else if (index + 1 < instructions.size()) {
-            successors.add(instructions.get(index + 1));
-        }
-
-        return successors;
     }
 }

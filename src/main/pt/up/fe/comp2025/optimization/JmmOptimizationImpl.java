@@ -50,6 +50,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
     @Override
     public OllirResult optimize(OllirResult ollirResult) {
         var ollir = ollirResult.getOllirClass();
+        ollir.buildCFGs();
         var config = ollirResult.getConfig();
 
         // Check if the config has "-r" option
@@ -87,7 +88,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
                     method.getVarTable().get(varName).setVirtualReg(regNum);
                 }
             }
-            debugVarTable(livenessResult, interferenceGraph, allocation, method);
+            // debugVarTable(livenessResult, interferenceGraph, allocation, method);
         }
 
         return ollirResult;
