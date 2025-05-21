@@ -60,8 +60,6 @@ public class JasminGenerator {
         generators.put(LiteralElement.class, this::generateLiteral);
         generators.put(Operand.class, this::generateOperand);
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
-        generators.put(ReturnInstruction.class, this::generateReturn);
-        generators.put(InvokeSpecialInstruction.class, this::generateInvokeSpecial);
     }
     private String generateNew(NewInstruction newInstruction){
         var callerType = newInstruction.getCaller().getType();
