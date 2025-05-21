@@ -3,7 +3,6 @@ package pt.up.fe.comp2025.backend;
 import org.specs.comp.ollir.*;
 import org.specs.comp.ollir.inst.*;
 import org.specs.comp.ollir.tree.TreeNode;
-
 import pt.up.fe.comp.jmm.ollir.OllirResult;
 import pt.up.fe.comp.jmm.report.Report;
 import pt.up.fe.specs.util.SpecsCheck;
@@ -11,14 +10,11 @@ import pt.up.fe.specs.util.classmap.FunctionClassMap;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
 import pt.up.fe.specs.util.utilities.StringLines;
 import org.specs.comp.ollir.type.ArrayType;
-
-
+import pt.up.fe.comp2025.backend.JasminUtils;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-
-
 
 /**
  * Generates Jasmin code from an OllirResult.
@@ -60,12 +56,14 @@ public class JasminGenerator {
         generators.put(LiteralElement.class, this::generateLiteral);
         generators.put(Operand.class, this::generateOperand);
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
+        generators.put(ReturnInstruction.class, this::generateReturn);
     }
-    private String generateNew(NewInstruction newInstruction){
+
+    private String generateNew(NewInstruction newInstruction) {
         var callerType = newInstruction.getCaller().getType();
-        if(callerType instanceof ArrayType arrayType){
+        if (callerType instanceof ArrayType arrayType) {
             var code = new StringBuilder();
-            SpecsCheck.checkArgument(newInstruction.getArguments().size()==1, ()-> "Expected number of arguments to be 1 " + newInstruction.toString());
+            SpecsCheck.checkArgument(newInstruction.getArguments().size() == 1, () -> "Expected number of arguments to be 1 " + newInstruction.toString());
             code.append(apply(newInstruction.getArguments().getFirst()));
             var typecode = types.getArrayType(arrayType.getElementType());
             code.append("newarray ").append(typecode).append(NL);
@@ -186,7 +184,7 @@ public class JasminGenerator {
         return code.toString();
     }
 
-    private String store(Operand operand){
+    private String store(Operand operand) {
         var reg = currentMethod.getVarTable().get(operand.getName());
         var prefix = types.getPrefix(operand.getType());
         limits.updateLocals(reg.getVirtualReg());
@@ -194,7 +192,7 @@ public class JasminGenerator {
         return prefix + "store " + reg.getVirtualReg() + NL;
     }
 
-    private String load(Operand operand){
+    private String load(Operand operand) {
         var reg = currentMethod.getVarTable().get(operand.getName());
         var prefix = types.getPrefix(operand.getType());
         limits.updateLocals(reg.getVirtualReg());
@@ -206,7 +204,7 @@ public class JasminGenerator {
     private String generateAssign(AssignInstruction assign) {
         var code = new StringBuilder();
         var lhs = assign.getDest();
-        if(!(lhs instanceof Operand)){
+        if (!(lhs instanceof Operand)) {
             throw new NotImplementedException(lhs.getClass());
         }
         var operand = (Operand) lhs;
@@ -266,5 +264,4 @@ public class JasminGenerator {
         limits.decrement(); // We're popping from stack
         return code.toString();
     }
-
 }
