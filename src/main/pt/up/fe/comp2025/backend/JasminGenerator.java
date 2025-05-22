@@ -1,19 +1,16 @@
 package pt.up.fe.comp2025.backend;
 
-import org.specs.comp.ollir.ClassUnit;
-import org.specs.comp.ollir.LiteralElement;
-import org.specs.comp.ollir.Method;
-import org.specs.comp.ollir.Operand;
-import org.specs.comp.ollir.inst.AssignInstruction;
-import org.specs.comp.ollir.inst.BinaryOpInstruction;
-import org.specs.comp.ollir.inst.ReturnInstruction;
-import org.specs.comp.ollir.inst.SingleOpInstruction;
+import org.specs.comp.ollir.*;
+import org.specs.comp.ollir.inst.*;
 import org.specs.comp.ollir.tree.TreeNode;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
 import pt.up.fe.comp.jmm.report.Report;
+import pt.up.fe.specs.util.SpecsCheck;
 import pt.up.fe.specs.util.classmap.FunctionClassMap;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
 import pt.up.fe.specs.util.utilities.StringLines;
+import org.specs.comp.ollir.type.ArrayType;
+import pt.up.fe.comp2025.backend.JasminUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +33,7 @@ public class JasminGenerator {
     String code;
 
     Method currentMethod;
+    Limits limits;
 
     private final JasminUtils types;
 
@@ -59,6 +57,21 @@ public class JasminGenerator {
         generators.put(Operand.class, this::generateOperand);
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
         generators.put(ReturnInstruction.class, this::generateReturn);
+    }
+
+    private String generateNew(NewInstruction newInstruction) {
+        var callerType = newInstruction.getCaller().getType();
+        if (callerType instanceof ArrayType arrayType) {
+            var code = new StringBuilder();
+            SpecsCheck.checkArgument(newInstruction.getArguments().size() == 1, () -> "Expected number of arguments to be 1 " + newInstruction.toString());
+            code.append(apply(newInstruction.getArguments().getFirst()));
+            var typecode = types.getArrayType(arrayType.getElementType());
+            code.append("newarray ").append(typecode).append(NL);
+            limits.decrement();
+            limits.increment();
+            return code.toString();
+        }
+        return "";
     }
 
     private String apply(TreeNode node) {
@@ -133,6 +146,7 @@ public class JasminGenerator {
         //System.out.println("STARTING METHOD " + method.getMethodName());
         // set method
         currentMethod = method;
+        limits = new Limits();
 
         var code = new StringBuilder();
 
@@ -142,16 +156,17 @@ public class JasminGenerator {
         var methodName = method.getMethodName();
 
         // TODO: Hardcoded param types and return type, needs to be expanded
-        var params = "I";
-        var returnType = "I";
+        var params = method.getParams().stream().map(elem -> types.getDescriptor(elem.getType()))
+                .collect(Collectors.joining());
+        var returnType = types.getDescriptor(method.getReturnType());
 
         code.append("\n.method ").append(modifier)
                 .append(methodName)
                 .append("(" + params + ")" + returnType).append(NL);
 
         // Add limits
-        code.append(TAB).append(".limit stack 99").append(NL);
-        code.append(TAB).append(".limit locals 99").append(NL);
+        code.append(TAB).append(".limit stack " + limits.getMaxStack()).append(NL);
+        code.append(TAB).append(".limit locals " + limits.getMaxLocals()).append(NL);
 
         for (var inst : method.getInstructions()) {
             var instCode = StringLines.getLines(apply(inst)).stream()
@@ -159,36 +174,42 @@ public class JasminGenerator {
 
             code.append(instCode);
         }
-
         code.append(".end method\n");
 
         // unset method
         currentMethod = null;
+        limits = null;
+
         //System.out.println("ENDING METHOD " + method.getMethodName());
         return code.toString();
     }
 
+    private String store(Operand operand) {
+        var reg = currentMethod.getVarTable().get(operand.getName());
+        var prefix = types.getPrefix(operand.getType());
+        limits.updateLocals(reg.getVirtualReg());
+        limits.decrement();
+        return prefix + "store " + reg.getVirtualReg() + NL;
+    }
+
+    private String load(Operand operand) {
+        var reg = currentMethod.getVarTable().get(operand.getName());
+        var prefix = types.getPrefix(operand.getType());
+        limits.updateLocals(reg.getVirtualReg());
+        limits.increment();
+        return prefix + "load " + reg.getVirtualReg() + NL;
+
+    }
+
     private String generateAssign(AssignInstruction assign) {
         var code = new StringBuilder();
-
-        // generate code for loading what's on the right
-        code.append(apply(assign.getRhs()));
-
-        // store value in the stack in destination
         var lhs = assign.getDest();
-
         if (!(lhs instanceof Operand)) {
             throw new NotImplementedException(lhs.getClass());
         }
-
         var operand = (Operand) lhs;
 
-        // get register
-        var reg = currentMethod.getVarTable().get(operand.getName());
-
-
-        // TODO: Hardcoded for int type, needs to be expanded
-        code.append("istore ").append(reg.getVirtualReg()).append(NL);
+        code.append(store(operand));
 
         return code.toString();
     }
@@ -198,15 +219,14 @@ public class JasminGenerator {
     }
 
     private String generateLiteral(LiteralElement literal) {
+        limits.increment();
         return "ldc " + literal.getLiteral() + NL;
     }
 
     private String generateOperand(Operand operand) {
         // get register
-        var reg = currentMethod.getVarTable().get(operand.getName());
-
         // TODO: Hardcoded for int type, needs to be expanded
-        return "iload " + reg.getVirtualReg() + NL;
+        return load(operand);
     }
 
     private String generateBinaryOp(BinaryOpInstruction binaryOp) {
@@ -217,7 +237,7 @@ public class JasminGenerator {
         code.append(apply(binaryOp.getRightOperand()));
 
         // TODO: Hardcoded for int type, needs to be expanded
-        var typePrefix = "i";
+        var typePrefix = types.getPrefix(binaryOp.getLeftOperand().getType());
 
         // apply operation
         var op = switch (binaryOp.getOperation().getOpType()) {
@@ -234,9 +254,14 @@ public class JasminGenerator {
     private String generateReturn(ReturnInstruction returnInst) {
         var code = new StringBuilder();
 
-        // TODO: Hardcoded for int type, needs to be expanded
-        code.append("ireturn").append(NL);
+        // Load value onto stack if not void
+        if (returnInst.getOperand().isEmpty()) {
+            return " ";
+        }
 
+        code.append(apply(returnInst.getOperand().get()));
+        code.append(types.getPrefix(returnInst.getReturnType())).append("return").append(NL);
+        limits.decrement(); // We're popping from stack
         return code.toString();
     }
 }
