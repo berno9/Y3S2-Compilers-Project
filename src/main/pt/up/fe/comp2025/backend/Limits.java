@@ -4,6 +4,7 @@ public class Limits {
     private int maxLocals;
     private int maxStack;
     private int currentStack;
+
     public Limits(){
         this.maxLocals = -1;
         this.maxStack =-1;
