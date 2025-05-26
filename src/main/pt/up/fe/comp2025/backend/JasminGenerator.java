@@ -70,6 +70,7 @@ public class JasminGenerator {
         generators.put(OpCondInstruction.class, this::generateOpCond);
         generators.put(GotoInstruction.class, this::generateGoto);
         generators.put(InvokeStaticInstruction.class, this::generateInvokeStatic);
+        generators.put(InvokeVirtualInstruction.class, this::generateInvokeVirtual);
         generators.put(ReturnInstruction.class, this::generateReturn);
     }
 
@@ -365,18 +366,46 @@ public class JasminGenerator {
         throw new NotImplementedException(newInstruction.getCaller().getType());
     }
 
-    private String generateInvokeSpecial(InvokeSpecialInstruction invokeSpecialInstruction) {
+    private String generateInvokeSpecial(InvokeSpecialInstruction instr) {
+
         StringBuilder code = new StringBuilder();
-        var operands = invokeSpecialInstruction.getOperands();
-        var caller = invokeSpecialInstruction.getCaller();
-        String callerType = types.toJasminType(caller.getType());
-        code.append(apply(invokeSpecialInstruction.getCaller()));
-        code.append(NL).append("invokenonvirtual ").append(callerType)
-                .append("/").append(((LiteralElement) operands.getLast()).getLiteral())
-                .append("()V").append(NL);
-        //limits.decrement();
+        code.append(apply(instr.getCaller()));
+        for (Element arg : instr.getArguments()) {
+            code.append(apply(arg));
+        }
+        String className = ((ClassType) instr.getCaller().getType()).getName();
+        String methodName = "<init>";
+        String params = instr.getArguments().stream()
+                .map(arg -> types.toJasminType(arg.getType()))
+                .collect(Collectors.joining());
+        String descriptor = "(" + params + ")V";
+        code.append("invokespecial ").append(className).append("/")
+                .append(methodName).append(descriptor).append(NL);
+        limits.decrement(instr.getArguments().size() + 1); // receiver + args
         return code.toString();
     }
+
+
+    private String generateInvokeVirtual(InvokeVirtualInstruction instr) {
+
+        StringBuilder code = new StringBuilder();
+        code.append(apply(instr.getCaller()));
+        code.append(apply(instr.getOperands().getLast())).append(NL);
+        String className = ((ClassType) instr.getCaller().getType()).getName();
+        String methodName = ((LiteralElement) instr.getOperands().get(1)).getLiteral();
+        String params = instr.getArguments().stream()
+                .map(arg -> types.toJasminType(arg.getType()))
+                .collect(Collectors.joining());
+        String returnType = types.toJasminType(instr.getReturnType());
+        code.append("invokevirtual ").append(className).append("/")
+                .append(methodName).append("(").append(params).append(")")
+                .append(returnType).append(NL);
+        limits.decrement(instr.getArguments().size() + 1); // args + object ref
+        if (!returnType.equals("V")) limits.increment();
+        return code.toString();
+    }
+
+
 
     private String generateSingleOpCond(SingleOpCondInstruction singleOpCondInstruction) {
         StringBuilder code = new StringBuilder();
