@@ -64,7 +64,9 @@ public class JasminGenerator {
         generators.put(LiteralElement.class, this::generateLiteral);
         generators.put(Operand.class, this::generateOperand);
         generators.put(BinaryOpInstruction.class, this::generateBinaryOp);
+        generators.put(UnaryOpInstruction.class, this::generateUnaryOp);
         generators.put(NewInstruction.class, this::generateNew);
+        generators.put(ArrayLengthInstruction.class, this::generateArrayLength);
         generators.put(InvokeSpecialInstruction.class, this::generateInvokeSpecial);
         generators.put(SingleOpCondInstruction.class, this::generateSingleOpCond);
         generators.put(OpCondInstruction.class, this::generateOpCond);
@@ -221,7 +223,8 @@ public class JasminGenerator {
         // doing: Hardcoded for int type, needs to be expanded
         limits.updateLocals(reg.getVirtualReg());
         limits.decrement();
-        code.append(types.toJasminInst(operand.getType())).append("store_").append(reg.getVirtualReg()).append(NL);
+        String underScore = reg.getVirtualReg() > 3 ? " " : "_";
+        code.append(types.toJasminInst(operand.getType())).append("store").append(underScore).append(reg.getVirtualReg()).append(NL);
 
         return code.toString();
     }
@@ -305,7 +308,8 @@ public class JasminGenerator {
         // doing: Hardcoded for int type, needs to be expanded
         limits.updateLocals(reg.getVirtualReg());
         limits.increment();
-        return types.toJasminInst(operand.getType()) + "load_" + reg.getVirtualReg() + NL;
+        String underScore = reg.getVirtualReg() > 3 ? " " : "_";
+        return types.toJasminInst(operand.getType()) + "load" + underScore + reg.getVirtualReg() + NL;
     }
 
     private String generateBinaryOp(BinaryOpInstruction binaryOp) {
@@ -315,9 +319,9 @@ public class JasminGenerator {
         code.append(apply(binaryOp.getLeftOperand()));
         code.append(apply(binaryOp.getRightOperand()));
 
-        var labelIndex = "0";     //currentMethod.getLabels().size();
         String trueLabel = "j_true_" + labelIndex;
         String endLabel = "j_end" + labelIndex;
+        labelIndex++;
 
         // TODO: Hardcoded for int type, needs to be expanded
         var typePrefix = "i";
@@ -329,7 +333,7 @@ public class JasminGenerator {
                         + "goto " + endLabel + NL
                         + trueLabel + ":" + NL
                         + "iconst_1" + NL
-                        + endLabel + ":" + NL;
+                        + endLabel + ":";
             case ADD -> typePrefix + "add";
             case MUL -> typePrefix + "mul";
             default -> throw new NotImplementedException(binaryOp.getOperation().getOpType());
@@ -347,13 +351,31 @@ public class JasminGenerator {
         return code.toString();
     }
 
+    private String generateUnaryOp(UnaryOpInstruction unaryOp) {
+        StringBuilder code = new StringBuilder();
+
+        code.append(apply(unaryOp.getOperand()));
+
+        switch (unaryOp.getOperation().getOpType()) {
+            case NOTB -> {
+                code.append("iconst_1").append(NL);
+                code.append("ixor").append(NL);
+                limits.increment();
+                limits.decrement(); // ixor consumes two, produces one (net -1)
+            }
+            default -> throw new NotImplementedException(unaryOp.getOperation().getOpType());
+        }
+
+        return code.toString();
+    }
+
     private String generateNew(NewInstruction newInstruction) {
         StringBuilder code = new StringBuilder();
         Type callerType = newInstruction.getCaller().getType();
 
         if (callerType instanceof ArrayType arrayType) {
             code.append(apply(newInstruction.getArguments().getFirst()));
-            String typeCode = types.toJasminType(arrayType.getElementType());
+            String typeCode = "int";//types.toJasminType(arrayType.getElementType());
             code.append("newarray ").append(typeCode).append(NL);
             limits.decrement();
             limits.increment();
@@ -366,46 +388,25 @@ public class JasminGenerator {
         throw new NotImplementedException(newInstruction.getCaller().getType());
     }
 
-    private String generateInvokeSpecial(InvokeSpecialInstruction instr) {
-
+    private String generateArrayLength(ArrayLengthInstruction arrayLengthInstruction) {
         StringBuilder code = new StringBuilder();
-        code.append(apply(instr.getCaller()));
-        for (Element arg : instr.getArguments()) {
-            code.append(apply(arg));
-        }
-        String className = ((ClassType) instr.getCaller().getType()).getName();
-        String methodName = "<init>";
-        String params = instr.getArguments().stream()
-                .map(arg -> types.toJasminType(arg.getType()))
-                .collect(Collectors.joining());
-        String descriptor = "(" + params + ")V";
-        code.append("invokespecial ").append(className).append("/")
-                .append(methodName).append(descriptor).append(NL);
-        limits.decrement(instr.getArguments().size() + 1); // receiver + args
+        code.append(apply(arrayLengthInstruction.getCaller()));
+        code.append("arraylength").append(NL);
         return code.toString();
     }
 
-
-    private String generateInvokeVirtual(InvokeVirtualInstruction instr) {
-
+    private String generateInvokeSpecial(InvokeSpecialInstruction invokeSpecialInstruction) {
         StringBuilder code = new StringBuilder();
-        code.append(apply(instr.getCaller()));
-        code.append(apply(instr.getOperands().getLast())).append(NL);
-        String className = ((ClassType) instr.getCaller().getType()).getName();
-        String methodName = ((LiteralElement) instr.getOperands().get(1)).getLiteral();
-        String params = instr.getArguments().stream()
-                .map(arg -> types.toJasminType(arg.getType()))
-                .collect(Collectors.joining());
-        String returnType = types.toJasminType(instr.getReturnType());
-        code.append("invokevirtual ").append(className).append("/")
-                .append(methodName).append("(").append(params).append(")")
-                .append(returnType).append(NL);
-        limits.decrement(instr.getArguments().size() + 1); // args + object ref
-        if (!returnType.equals("V")) limits.increment();
+        var operands = invokeSpecialInstruction.getOperands();
+        var caller = invokeSpecialInstruction.getCaller();
+        String callerType = types.toJasminType(caller.getType());
+        code.append(apply(invokeSpecialInstruction.getCaller()));
+        code.append(NL).append("invokenonvirtual ").append(callerType)
+                .append("/").append(((LiteralElement) operands.getLast()).getLiteral())
+                .append("()V").append(NL);
+        //limits.decrement();
         return code.toString();
     }
-
-
 
     private String generateSingleOpCond(SingleOpCondInstruction singleOpCondInstruction) {
         StringBuilder code = new StringBuilder();
@@ -459,7 +460,9 @@ public class JasminGenerator {
 
     private String generateInvokeStatic(InvokeStaticInstruction invokeStaticInstruction) {
         StringBuilder code = new StringBuilder();
-        code.append(apply(invokeStaticInstruction.getOperands().getLast())).append(NL);
+        //code.append(apply(invokeStaticInstruction.getOperands().getLast()));
+        invokeStaticInstruction.getArguments().forEach(argument -> code.append(apply(argument)));
+        code.append(NL);
         code.append("invokestatic ").append(((Operand) invokeStaticInstruction.getCaller()).getName()).append("/")
                 .append(((LiteralElement) invokeStaticInstruction.getOperands().get(1)).getLiteral());
         String params = invokeStaticInstruction.getArguments().stream()
@@ -467,6 +470,22 @@ public class JasminGenerator {
                 .collect(Collectors.joining());
         code.append("(").append(params).append(")V").append(NL);
         limits.decrement(invokeStaticInstruction.getArguments().size());
+        return code.toString();
+    }
+
+    private String generateInvokeVirtual(InvokeVirtualInstruction invokeVirtualInstruction) {
+        StringBuilder code = new StringBuilder();
+        code.append(apply(invokeVirtualInstruction.getCaller()));
+        invokeVirtualInstruction.getArguments().forEach(argument -> code.append(apply(argument)));
+        code.append(NL);
+        code.append("invokevirtual ").append(types.toJasminType(invokeVirtualInstruction.getCaller().getType())).append("/")
+                .append(((LiteralElement) invokeVirtualInstruction.getOperands().get(1)).getLiteral());
+        String params = invokeVirtualInstruction.getArguments().stream()
+                .map(param -> types.toJasminType(param.getType()))
+                .collect(Collectors.joining());
+        code.append("(").append(params).append(")")
+                .append(types.toJasminType(invokeVirtualInstruction.getReturnType())).append(NL);
+        limits.decrement(invokeVirtualInstruction.getArguments().size());
         return code.toString();
     }
 

@@ -39,9 +39,11 @@ public class ReturnVisitor extends AnalysisVisitor {
                     if (typeUtils.inImports(variableType.getName()) && !methodInClass) {
                         return null;
                     }
-                    //expected return type and current must be the same
+                    // expected return type and current must be the same
                     String calledMethod = expr.get("method");
                     currentReturn = symbolTable.getReturnType(calledMethod);
+                    if (currentReturn == null) // If method is not defined in the class, assume it's imported.
+                        return null;           // Validity check for imported methods is done someplace else.
                     if (!Objects.equals(expectedReturn.getName(), currentReturn.getName())) {
                         addReport(ReportUtils.buildErrorReport(
                                 Stage.SEMANTIC,

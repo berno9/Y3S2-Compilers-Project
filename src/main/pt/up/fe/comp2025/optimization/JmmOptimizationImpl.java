@@ -37,9 +37,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
             AtomicBoolean changed = new AtomicBoolean(true);
             while (changed.get()) {
                 changed.set(false);
-                new ForwardPropagator(changed).visit(semanticsResult.getRootNode());
-                new ConstantPropagator(changed).visit(semanticsResult.getRootNode());
-                new BinaryPropagator(changed).visit(semanticsResult.getRootNode());
+                new UnifiedPropagator(changed).visit(semanticsResult.getRootNode());
             }
         }
 
@@ -89,7 +87,7 @@ public class JmmOptimizationImpl implements JmmOptimization {
                     method.getVarTable().get(varName).setVirtualReg(regNum);
                 }
             }
-            debugVarTable(livenessResult, interferenceGraph, allocation, method);
+            // debugVarTable(livenessResult, interferenceGraph, allocation, method);
         }
 
         return ollirResult;

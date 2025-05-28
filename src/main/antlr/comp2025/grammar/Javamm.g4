@@ -8,6 +8,9 @@ CLASS : 'class' ;
 INT : 'int' ;
 PUBLIC : 'public' ;
 RETURN : 'return' ;
+IF : 'if';
+ELSE : 'else';
+WHILE : 'while';
 
 WS : [ \t\n\r\f]+ -> skip ;
 SPECIALS : '_' | '$';
@@ -52,8 +55,8 @@ type locals[boolean isArray=false, boolean isVarArgs=false]
 
 stmt
     : '{' stmt* '}'                         #BlockStmt
-    | ifKeyword=ID '(' condition=expr ')' thenStmt=stmt elseKeyword=ID elseStmt=stmt  #IfElseStmt
-    | whileKeyword=ID '(' condition=expr ')' body=stmt         #WhileStmt
+    | IF '(' condition=expr ')' thenStmt=stmt ELSE elseStmt=stmt  #IfElseStmt
+    | WHILE '(' condition=expr ')' body=stmt         #WhileStmt
     | expr ';'                                         #ExpressionStmt
     | ';' #EmptyStmt
     | variable=ID '=' value=expr ';'                   #AssignStmt
