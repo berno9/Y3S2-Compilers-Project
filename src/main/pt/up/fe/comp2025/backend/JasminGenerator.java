@@ -206,24 +206,35 @@ public class JasminGenerator {
     private String generateAssign(AssignInstruction assign) {
         var code = new StringBuilder();
 
-        // generate code for loading what's on the right
-        code.append(apply(assign.getRhs()));
-
         // store value in the stack in destination
         var lhs = assign.getDest();
+        var operand = (Operand) lhs;
+        // get register
+        var reg = currentMethod.getVarTable().get(operand.getName());
+        String underScore = reg.getVirtualReg() > 3 ? " " : "_";
+
+        if (lhs instanceof ArrayOperand) {
+            //code.append(apply(lhs));
+            code.append("aload").append(underScore).append(reg.getVirtualReg()).append(NL);
+            code.append(apply(((ArrayOperand) lhs).getIndexOperands().getFirst()));
+            code.append(apply(assign.getRhs()));
+            code.append("iastore").append(NL);
+            limits.increment();
+            limits.decrement(3);
+            limits.updateLocals(reg.getVirtualReg());
+            return code.toString();
+        }
+
+        // generate code for loading what's on the right
+        code.append(apply(assign.getRhs()));
 
         if (!(lhs instanceof Operand)) {
             throw new NotImplementedException(lhs.getClass());
         }
 
-        var operand = (Operand) lhs;
-        // get register
-        var reg = currentMethod.getVarTable().get(operand.getName());
-
         // doing: Hardcoded for int type, needs to be expanded
         limits.updateLocals(reg.getVirtualReg());
         limits.decrement();
-        String underScore = reg.getVirtualReg() > 3 ? " " : "_";
         code.append(types.toJasminInst(operand.getType())).append("store").append(underScore).append(reg.getVirtualReg()).append(NL);
 
         return code.toString();
@@ -304,12 +315,24 @@ public class JasminGenerator {
         }
         // get register
         var reg = currentMethod.getVarTable().get(operand.getName());
+        String underScore = reg.getVirtualReg() > 3 ? " " : "_";
+
+        if (operand instanceof ArrayOperand) {
+            StringBuilder code = new StringBuilder();
+            code.append("aload").append(underScore).append(reg.getVirtualReg()).append(NL);
+            code.append(apply(((ArrayOperand) operand).getIndexOperands().getFirst()));
+            code.append("iaload").append(NL);
+            limits.increment();
+            limits.decrement(2);
+            limits.increment();
+            return code.toString();
+        }
 
         // doing: Hardcoded for int type, needs to be expanded
         limits.updateLocals(reg.getVirtualReg());
         limits.increment();
-        String underScore = reg.getVirtualReg() > 3 ? " " : "_";
-        return types.toJasminInst(operand.getType()) + "load" + underScore + reg.getVirtualReg() + NL;
+        return types.toJasminInst(operand.getType())
+                + "load" + underScore + reg.getVirtualReg() + NL;
     }
 
     private String generateBinaryOp(BinaryOpInstruction binaryOp) {
@@ -323,7 +346,7 @@ public class JasminGenerator {
         String endLabel = "j_end" + labelIndex;
         labelIndex++;
 
-        // TODO: Hardcoded for int type, needs to be expanded
+        // doing: Hardcoded for int type, needs to be expanded
         var typePrefix = "i";
 
         // apply operation
@@ -335,13 +358,15 @@ public class JasminGenerator {
                         + "iconst_1" + NL
                         + endLabel + ":";
             case ADD -> typePrefix + "add";
+            case SUB -> typePrefix + "sub";
             case MUL -> typePrefix + "mul";
+            case DIV -> typePrefix + "div";
             default -> throw new NotImplementedException(binaryOp.getOperation().getOpType());
         };
         code.append(op).append(NL);
         // handle stack changes
         switch (binaryOp.getOperation().getOpType()) {
-            case ADD, MUL -> limits.decrement();
+            case ADD, SUB, MUL, DIV -> limits.decrement();
             case LTH -> {
                 limits.decrement(2);
                 limits.increment();

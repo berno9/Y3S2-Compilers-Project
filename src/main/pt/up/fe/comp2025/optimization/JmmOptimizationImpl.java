@@ -37,7 +37,9 @@ public class JmmOptimizationImpl implements JmmOptimization {
             AtomicBoolean changed = new AtomicBoolean(true);
             while (changed.get()) {
                 changed.set(false);
-                new UnifiedPropagator(changed).visit(semanticsResult.getRootNode());
+                new ForwardPropagator(changed).visit(semanticsResult.getRootNode());
+                new ConstantPropagator(changed).visit(semanticsResult.getRootNode());
+                new BinaryPropagator(changed).visit(semanticsResult.getRootNode());
             }
         }
 
