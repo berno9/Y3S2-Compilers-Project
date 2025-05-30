@@ -12,10 +12,7 @@ import pt.up.fe.specs.util.classmap.FunctionClassMap;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
 import pt.up.fe.specs.util.utilities.StringLines;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 
@@ -147,6 +144,9 @@ public class JasminGenerator {
 
 
     private String generateMethod(Method method) {
+        //for (var inst : method.getInstructions()) {
+        //    inst.show();
+        //}
         //System.out.println("Registers: " + method.getVarTable());
         //System.out.println("STARTING METHOD " + method.getMethodName());
         // set method
@@ -221,6 +221,13 @@ public class JasminGenerator {
             code.append("iastore").append(NL);
             limits.increment();
             limits.decrement(3);
+            limits.updateLocals(reg.getVirtualReg());
+            return code.toString();
+        }
+
+        String iincInst = types.checkIincOptimization(assign, reg, operand);
+        if (!Objects.equals(iincInst, "")) {
+            code.append(iincInst);
             limits.updateLocals(reg.getVirtualReg());
             return code.toString();
         }

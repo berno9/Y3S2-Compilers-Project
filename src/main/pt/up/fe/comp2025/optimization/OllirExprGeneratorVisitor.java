@@ -104,8 +104,21 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         Type resType = types.getExprType(node);
         String resOllirType = ollirTypes.toOllirType(resType);
 
-        // && case
-        if (Objects.equals(op, "&&")) {
+        JmmNode assign = node.getParent();
+        JmmNode left = node.getChild(0);
+        JmmNode right = node.getChild(1);
+        boolean iincCase1 = assign.getKind().equals("AssignStmt") && op.equals("+") &&
+                left.getKind().equals("VarRefExpr") && assign.get("variable").equals(left.get("name")) &&
+                right.getKind().equals("IntegerLiteral"); // variable = variable + constant
+        boolean iincCase2 = assign.getKind().equals("AssignStmt") && op.equals("+") &&
+                right.getKind().equals("VarRefExpr") && assign.get("variable").equals(right.get("name")) &&
+                left.getKind().equals("IntegerLiteral"); // variable = constant + variable
+
+        if (iincCase1 || iincCase2) {
+            code = SPACE + left.get("name") + ".i32" + SPACE + op + resOllirType + SPACE
+                    + right.get("name") + ".i32";
+        }
+        else if (Objects.equals(op, "&&")) { // && case
             String then = ollirTypes.nextTemp("then");
             computation.append("if (").append(lhs.getCode()).append(") goto ")
                     .append(then).append(END_STMT);
