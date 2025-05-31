@@ -342,12 +342,21 @@ public class JasminGenerator {
                 + "load" + underScore + reg.getVirtualReg() + NL;
     }
 
+    private boolean isZeroLiteral(Element operand) {
+        return operand instanceof LiteralElement literal &&
+                "0".equals(literal.getLiteral());
+    }
+
     private String generateBinaryOp(BinaryOpInstruction binaryOp) {
         var code = new StringBuilder();
 
         // load values on the left and on the right
-        code.append(apply(binaryOp.getLeftOperand()));
-        code.append(apply(binaryOp.getRightOperand()));
+        if (!isZeroLiteral(binaryOp.getLeftOperand())) {
+            code.append(apply(binaryOp.getLeftOperand()));
+        }
+        if (!isZeroLiteral(binaryOp.getRightOperand())) {
+            code.append(apply(binaryOp.getRightOperand()));
+        }
 
         String trueLabel = "j_true_" + labelIndex;
         String endLabel = "j_end" + labelIndex;
@@ -358,12 +367,31 @@ public class JasminGenerator {
 
         // apply operation
         var op = switch (binaryOp.getOperation().getOpType()) {
-            case LTH -> "if_icmplt " + trueLabel + NL
-                        + "iconst_0" + NL
-                        + "goto " + endLabel + NL
-                        + trueLabel + ":" + NL
-                        + "iconst_1" + NL
-                        + endLabel + ":";
+            case LTH -> {
+                // Check if we can optimize with iflt (comparison against zero)
+                if (isZeroLiteral(binaryOp.getRightOperand())) {
+                    yield "iflt " + trueLabel + NL
+                            + "iconst_0" + NL
+                            + "goto " + endLabel + NL
+                            + trueLabel + ":" + NL
+                            + "iconst_1" + NL
+                            + endLabel + ":";
+                } else if (isZeroLiteral(binaryOp.getLeftOperand())) {
+                    yield "ifgt " + trueLabel + NL
+                            + "iconst_0" + NL
+                            + "goto " + endLabel + NL
+                            + trueLabel + ":" + NL
+                            + "iconst_1" + NL
+                            + endLabel + ":";
+                } else {
+                    yield "if_icmplt " + trueLabel + NL
+                            + "iconst_0" + NL
+                            + "goto " + endLabel + NL
+                            + trueLabel + ":" + NL
+                            + "iconst_1" + NL
+                            + endLabel + ":";
+                }
+            }
             case ADD -> typePrefix + "add";
             case SUB -> typePrefix + "sub";
             case MUL -> typePrefix + "mul";
@@ -414,7 +442,7 @@ public class JasminGenerator {
             return code.toString();
         } else if (callerType instanceof ClassType classType) {
             code.append("new ").append(classType.getName()).append(NL);
-            //limits.increment();
+            limits.increment();
             return code.toString();
         }
         throw new NotImplementedException(newInstruction.getCaller().getType());
