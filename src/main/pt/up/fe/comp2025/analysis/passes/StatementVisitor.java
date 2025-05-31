@@ -77,20 +77,56 @@ public class StatementVisitor extends AnalysisVisitor {
         return null;
     }
     private Void checkArrayAssignment(JmmNode assignmentNode, SymbolTable symbolTable) {
-        Type variableType = typeUtils.getVarType(assignmentNode.get("array"));
-        Type indexType = typeUtils.getExprType(assignmentNode.getChild(0));
-        Type exprType = typeUtils.getExprType(assignmentNode.getChild(1));
+        String arrayVarName = assignmentNode.get("array");
+        Type variableType = typeUtils.getVarType(arrayVarName);
 
-        if(!(variableType.getName().equals("int") && variableType.isArray()) ||
-            !(indexType.getName().equals("int") && !indexType.isArray()) ||
-            !(exprType.getName().equals("int") && !exprType.isArray())) {
+        JmmNode indexNode = assignmentNode.getChild(0);
+        JmmNode valueNode = assignmentNode.getChild(1);
+
+        Type indexType = typeUtils.getExprType(indexNode);
+        Type valueType = typeUtils.getExprType(valueNode);
+        boolean importedMethodReturningInt = false;
+        if (valueType.getName().equals("import")) {
+            if (valueNode.getKind().equals("MethodCall")) {
+                JmmNode receiver = valueNode.getChild(0);
+                while (!receiver.getKind().equals("VarRefExpr") && receiver.getChildren().size() > 0) {
+                    receiver = receiver.getChild(0);
+                }
+                if (receiver.getKind().equals("VarRefExpr")) {
+                    String recvName = receiver.get("name"); // ex: "ImportedUtil"
+                    if (typeUtils.inImports(recvName)) {
+                        importedMethodReturningInt = true;
+                    }
+                }
+            }
+        }
+        if (!(variableType.getName().equals("int") && variableType.isArray())) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignmentNode,
-                    "Element of array not accessed properly."
+                    "Cannot index a non‐int array: '" + arrayVarName + "' has type " + variableType
+            ));
+            return null;
+        }
+        if (!(indexType.getName().equals("int") && !indexType.isArray())) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    assignmentNode,
+                    "Array index must be an integer, but found " + indexType
+            ));
+            return null;
+        }
+        if (importedMethodReturningInt) {
+            return null;
+        }
+        if (!(valueType.getName().equals("int") && !valueType.isArray())) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    assignmentNode,
+                    "Cannot assign a non‐int value to int‐array element: found " + valueType
             ));
         }
         return null;
-
     }
+
 }
