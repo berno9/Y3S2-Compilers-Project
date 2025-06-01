@@ -104,21 +104,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         Type resType = types.getExprType(node);
         String resOllirType = ollirTypes.toOllirType(resType);
 
-        JmmNode assign = node.getParent();
-        JmmNode left = node.getChild(0);
-        JmmNode right = node.getChild(1);
-        boolean iincCase1 = assign.getKind().equals("AssignStmt") && op.equals("+") &&
-                left.getKind().equals("VarRefExpr") && assign.get("variable").equals(left.get("name")) &&
-                right.getKind().equals("IntegerLiteral"); // variable = variable + constant
-        boolean iincCase2 = assign.getKind().equals("AssignStmt") && op.equals("+") &&
-                right.getKind().equals("VarRefExpr") && assign.get("variable").equals(right.get("name")) &&
-                left.getKind().equals("IntegerLiteral"); // variable = constant + variable
-
-        if (iincCase1 || iincCase2) {
-            code = SPACE + left.get("name") + ".i32" + SPACE + op + resOllirType + SPACE
-                    + right.get("name") + ".i32";
-        }
-        else if (Objects.equals(op, "&&")) { // && case
+        if (Objects.equals(op, "&&")) { // && case
             String then = ollirTypes.nextTemp("then");
             computation.append("if (").append(lhs.getCode()).append(") goto ")
                     .append(then).append(END_STMT);
@@ -231,10 +217,10 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         }
         computation_this.append(comp_temp);
         // build return type
-        if (types.methodInClass(methodName)) {
-            computation_this.append(ollirTypes.toOllirType(table.getReturnType(methodName)));
-        } else if (Objects.equals(parent.getKind(), "AssignStmt")) {
+        if (Objects.equals(parent.getKind(), "AssignStmt")) { // so imported type gets enforced first
             computation_this.append(ollirTypes.toOllirType(types.getVarType(parent.get("variable"))));
+        } else if (types.methodInClass(methodName)) {
+            computation_this.append(ollirTypes.toOllirType(table.getReturnType(methodName)));
         } else {
             computation_this.append(ollirTypes.toOllirType(new Type("import", false)));
         }

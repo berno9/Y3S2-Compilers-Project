@@ -115,6 +115,11 @@ public class JasminGenerator {
 
         code.append(".super ").append(fullSuperClass).append(NL);
 
+        var fields = ollirResult.getOllirClass().getFields();
+        fields.forEach(field -> code.append(".field public").append(TAB).append("'")
+                .append(field.getFieldName()).append("' ").append(types.toJasminType(field.getFieldType()))
+                .append(NL));
+
         // generate a single constructor method
         var defaultConstructor = """
                 ;default constructor
@@ -166,9 +171,9 @@ public class JasminGenerator {
 
         // doing: Hardcoded param types and return type, needs to be expanded
         String params = method.getParams().stream()
-                .map(param -> types.toJasminType(param.getType()))
+                .map(param -> types.toJasminType(param.getType(), true))
                 .collect(Collectors.joining());
-        var returnType = types.toJasminType(method.getReturnType());
+        var returnType = types.toJasminType(method.getReturnType(), true);
 
         code.append("\n.method ").append(modifier)
                 .append(methodName).append("(").append(params).append(")")
@@ -342,19 +347,14 @@ public class JasminGenerator {
                 + "load" + underScore + reg.getVirtualReg() + NL;
     }
 
-    private boolean isZeroLiteral(Element operand) {
-        return operand instanceof LiteralElement literal &&
-                "0".equals(literal.getLiteral());
-    }
-
     private String generateBinaryOp(BinaryOpInstruction binaryOp) {
         var code = new StringBuilder();
 
         // load values on the left and on the right
-        if (!isZeroLiteral(binaryOp.getLeftOperand())) {
+        if (!types.isZeroLiteral(binaryOp.getLeftOperand())) {
             code.append(apply(binaryOp.getLeftOperand()));
         }
-        if (!isZeroLiteral(binaryOp.getRightOperand())) {
+        if (!types.isZeroLiteral(binaryOp.getRightOperand())) {
             code.append(apply(binaryOp.getRightOperand()));
         }
 
@@ -369,14 +369,14 @@ public class JasminGenerator {
         var op = switch (binaryOp.getOperation().getOpType()) {
             case LTH -> {
                 // Check if we can optimize with iflt (comparison against zero)
-                if (isZeroLiteral(binaryOp.getRightOperand())) {
+                if (types.isZeroLiteral(binaryOp.getRightOperand())) {
                     yield "iflt " + trueLabel + NL
                             + "iconst_0" + NL
                             + "goto " + endLabel + NL
                             + trueLabel + ":" + NL
                             + "iconst_1" + NL
                             + endLabel + ":";
-                } else if (isZeroLiteral(binaryOp.getLeftOperand())) {
+                } else if (types.isZeroLiteral(binaryOp.getLeftOperand())) {
                     yield "ifgt " + trueLabel + NL
                             + "iconst_0" + NL
                             + "goto " + endLabel + NL
@@ -441,8 +441,8 @@ public class JasminGenerator {
             limits.increment();
             return code.toString();
         } else if (callerType instanceof ClassType classType) {
-            code.append("new ").append(classType.getName()).append(NL);
-            limits.increment();
+            code.append(TAB).append("new ").append(classType.getName()).append(NL);
+            //limits.increment();
             return code.toString();
         }
         throw new NotImplementedException(newInstruction.getCaller().getType());
@@ -523,13 +523,21 @@ public class JasminGenerator {
         //code.append(apply(invokeStaticInstruction.getOperands().getLast()));
         invokeStaticInstruction.getArguments().forEach(argument -> code.append(apply(argument)));
         code.append(NL);
-        code.append("invokestatic ").append(((Operand) invokeStaticInstruction.getCaller()).getName()).append("/")
+        String fullImport = types.getFullImport(((Operand) invokeStaticInstruction.getCaller()).getName());
+        code.append("invokestatic ").append(fullImport).append("/")
                 .append(((LiteralElement) invokeStaticInstruction.getOperands().get(1)).getLiteral());
         String params = invokeStaticInstruction.getArguments().stream()
                 .map(param -> types.toJasminType(param.getType()))
                 .collect(Collectors.joining());
-        code.append("(").append(params).append(")V").append(NL);
+        code.append("(").append(params).append(")")
+                .append(Objects.equals(types.toJasminType(invokeStaticInstruction.getReturnType()), "Z") ? "V" :
+                        types.toJasminType(invokeStaticInstruction.getReturnType()))
+                .append(NL);
         limits.decrement(invokeStaticInstruction.getArguments().size());
+        //if (invokeStaticInstruction.isIsolated()) {
+            //limits.increment();
+            //code.append("pop").append(NL);
+        //}
         return code.toString();
     }
 
@@ -541,11 +549,17 @@ public class JasminGenerator {
         code.append("invokevirtual ").append(types.toJasminType(invokeVirtualInstruction.getCaller().getType())).append("/")
                 .append(((LiteralElement) invokeVirtualInstruction.getOperands().get(1)).getLiteral());
         String params = invokeVirtualInstruction.getArguments().stream()
-                .map(param -> types.toJasminType(param.getType()))
+                .map(param -> types.toJasminType(param.getType(), true))
                 .collect(Collectors.joining());
         code.append("(").append(params).append(")")
                 .append(types.toJasminType(invokeVirtualInstruction.getReturnType())).append(NL);
         limits.decrement(invokeVirtualInstruction.getArguments().size());
+        if (invokeVirtualInstruction.isIsolated() && ollirResult.getOllirClass().getMethods()
+                .stream().anyMatch(method -> method.getMethodName()
+                        .equals(((LiteralElement) invokeVirtualInstruction.getMethodName()).getLiteral()))) {
+            //limits.increment();
+            code.append("pop").append(NL);
+        }
         return code.toString();
     }
 

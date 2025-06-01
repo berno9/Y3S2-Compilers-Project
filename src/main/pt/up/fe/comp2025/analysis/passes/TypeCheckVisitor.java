@@ -113,7 +113,8 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
         // check whether it is of int array type or varArgs
         if (!(Objects.equals(arrayType.getName(), "int") && arrayType.isArray()) &&
-                !Objects.equals(arrayType.getName(), "varArgs")) {
+                !Objects.equals(arrayType.getName(), "varArgs") &&
+                !Objects.equals(arrayType.getName(), "String")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     exprNode,

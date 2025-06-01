@@ -9,6 +9,7 @@ import pt.up.fe.comp2025.ast.Kind;
 import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp2025.utils.ReportUtils;
 
+import java.util.List;
 import java.util.Objects;
 
 import static pt.up.fe.comp2025.ast.TypeUtils.*;
@@ -58,16 +59,17 @@ public class StatementVisitor extends AnalysisVisitor {
         // Get left hand side type
         Type variableType = typeUtils.getVarType(variable);
         // Get right hand side type
-        Type exprType = typeUtils.getExprType(expression);
+        List<Type> exprType = typeUtils.getExprType(expression, true);
 
-        boolean extendsRule = Objects.equals(exprType.getName(), symbolTable.getClassName()) &&
+        boolean extendsRule = Objects.equals(exprType.getFirst().getName(), symbolTable.getClassName()) &&
                 Objects.equals(variableType.getName(), symbolTable.getSuper());
 
-        boolean importRule = typeUtils.inImports(exprType.getName()) ||
-                Objects.equals(exprType.getName(), "import");
+        boolean importRule = typeUtils.inImports(exprType.getFirst().getName()) ||
+                Objects.equals(exprType.getFirst().getName(), "import") ||
+                Objects.equals(exprType.getLast().getName(), "import");
 
         // Both sides must be of the same type
-        if (areDifferentTypes(variableType, exprType) && !extendsRule && !importRule) {
+        if (areDifferentTypes(variableType, exprType.getFirst()) && !extendsRule && !importRule) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignStmtNode,
@@ -81,15 +83,29 @@ public class StatementVisitor extends AnalysisVisitor {
         Type indexType = typeUtils.getExprType(assignmentNode.getChild(0));
         Type exprType = typeUtils.getExprType(assignmentNode.getChild(1));
 
-        if(!(variableType.getName().equals("int") && variableType.isArray()) ||
-            !(indexType.getName().equals("int") && !indexType.isArray()) ||
-            !(exprType.getName().equals("int") && !exprType.isArray())) {
+        if (!(variableType.getName().equals("int") && variableType.isArray())) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     assignmentNode,
-                    "Element of array not accessed properly."
+                    "Array " + variableType.getName() + " is not of type int."
             ));
         }
+        if (!(indexType.getName().equals("int") && !indexType.isArray())) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    assignmentNode,
+                    "Array index must be of int type: " + indexType.getName()
+            ));
+        }
+
+        if (!(exprType.getName().equals("int") && !exprType.isArray()) && !exprType.getName().equals("import")) {
+            addReport(ReportUtils.buildErrorReport(
+                    Stage.SEMANTIC,
+                    assignmentNode,
+                    "Right hand side of array assignment must be of int type: " + exprType.getName()
+            ));
+        }
+
         return null;
 
     }

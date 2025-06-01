@@ -5,7 +5,10 @@ import org.specs.comp.ollir.inst.AssignInstruction;
 import org.specs.comp.ollir.inst.BinaryOpInstruction;
 import org.specs.comp.ollir.type.*;
 import pt.up.fe.comp.jmm.ollir.OllirResult;
+import pt.up.fe.comp2025.optimization.OptUtils;
 import pt.up.fe.specs.util.exceptions.NotImplementedException;
+
+import java.util.Optional;
 
 
 public class JasminUtils {
@@ -16,6 +19,12 @@ public class JasminUtils {
     public JasminUtils(OllirResult ollirResult) {
         // Can be useful to have if you expand this class with more methods
         this.ollirResult = ollirResult;
+    }
+
+    public String toJasminType(Type type, boolean specialCase) {
+        if (specialCase && (type instanceof ClassType classType))
+            return "L" + classType.getName() + ";";
+        return toJasminType(type);
     }
 
     public String toJasminType(Type type) {
@@ -86,5 +95,20 @@ public class JasminUtils {
         return accessModifier != AccessModifier.DEFAULT ?
                 accessModifier.name().toLowerCase() + " " :
                 "";
+    }
+
+    public boolean isZeroLiteral(Element operand) {
+        return operand instanceof LiteralElement literal &&
+                "0".equals(literal.getLiteral());
+    }
+
+    public String getFullImport(String lastImport) {
+        var allImports = ollirResult.getOllirClass().getImports(); // complete imports separated by "."
+        Optional<String> imp = allImports.stream().filter(i -> i.endsWith(lastImport)).findFirst();
+        if (imp.isEmpty()) {
+            return lastImport;
+        }
+        String fullImport = imp.get();
+        return String.join("/", fullImport.split("\\."));
     }
 }
