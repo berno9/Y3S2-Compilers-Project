@@ -120,6 +120,17 @@ public class TypeUtils {
         return !(Objects.equals(type1.getName(), type2.getName()) && type1.isArray() == type2.isArray());
     }
 
+    public List<Type> getExprType(JmmNode exprNode, boolean ignore) {
+        if (!Objects.equals(exprNode.getKind(), "MethodCall"))
+            return List.of(getExprType(exprNode), new Type("empty", false));
+
+        String methodName = exprNode.get("method");
+        if (methodInClass(methodName)) {
+            return List.of(symbolTable.getReturnType(methodName), new Type("import", false));
+        }
+        return List.of(new Type("import", false), new Type("empty", false));
+    }
+
     /**
      * Gets the {@link Type} of an arbitrary expression in a method.
      *

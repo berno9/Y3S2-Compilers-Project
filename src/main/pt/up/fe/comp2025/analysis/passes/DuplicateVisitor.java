@@ -8,7 +8,10 @@ import pt.up.fe.comp2025.analysis.AnalysisVisitor;
 import pt.up.fe.comp2025.ast.TypeUtils;
 import pt.up.fe.comp2025.utils.ReportUtils;
 
-import java.util.*;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 import static pt.up.fe.comp2025.ast.Kind.*;
 import static pt.up.fe.comp2025.ast.TypeUtils.getBeforeLastImport;
@@ -24,31 +27,27 @@ public class DuplicateVisitor extends AnalysisVisitor {
     }
 
     private Void checkImports(JmmNode rootNode, SymbolTable symbolTable) {
-        List<String> imports = new ArrayList<>(symbolTable.getImports());
-        Set<String> literalImports = new HashSet<>();
-        Map<String, String> shortNameToPackage = new HashMap<>();
-        for (String imp : imports) {
-            if (!literalImports.add(imp)) {
-                addReport(ReportUtils.buildErrorReport(
-                        Stage.SEMANTIC,
-                        rootNode,
-                        "Import '" + imp + "' is duplicated."
-                ));
-            }
-            String shortName     = getLastImport(imp);
-            String packagePrefix = getBeforeLastImport(imp);
-            if (shortNameToPackage.containsKey(shortName)) {
-                String prevPrefix = shortNameToPackage.get(shortName);
-                if (!prevPrefix.equals(packagePrefix)) {
-                    addReport(ReportUtils.buildErrorReport(
-                            Stage.SEMANTIC,
-                            rootNode,
-                            "Ambiguous imports: both '" + prevPrefix + "." + shortName
-                                    + "' and '" + packagePrefix + "." + shortName + "' refer to '" + shortName + "'."
-                    ));
+        // Imports can be the same, except if last subImport is duplicate and the former are not
+        List<String> imports = symbolTable.getImports();
+        int size = imports.size();
+
+        for (int i = 0; i < size; i++) {
+            for (int j = i + 1; j < size; j++) { // Compare every pair
+                String import1 = imports.get(i);
+                String import2 = imports.get(j);
+
+                String lastImport1 = getLastImport(import1);
+                String lastImport2 = getLastImport(import2);
+
+                if (lastImport1.equals(lastImport2)) { // Same last import
+                    if (!getBeforeLastImport(import1).equals(getBeforeLastImport(import2))) {
+                        addReport(ReportUtils.buildErrorReport(
+                                Stage.SEMANTIC,
+                                rootNode,
+                                "Duplicate imports."
+                        ));
+                    }
                 }
-            } else {
-                shortNameToPackage.put(shortName, packagePrefix);
             }
         }
         return null;

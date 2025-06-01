@@ -37,7 +37,7 @@ varDecl : type fieldName=ID ';' ;
 
 methodDecl locals[boolean isPublic=false]
     : (PUBLIC {$isPublic=true;})? type funcName=ID '(' ( param ( ',' param )* )? ')' '{' ( varDecl)* ( stmt )* returnStmt ';' '}' #OtherMethod
-    | (PUBLIC {$isPublic=true;})? 'static' mainType funcName=ID '(' 'String' '[' ']' ID ')' '{' ( varDecl)* ( stmt )* '}' #MainMethod
+    | (PUBLIC {$isPublic=true;})? 'static' mainType funcName=ID '(' 'String' '[' ']' paramName=ID ')' '{' ( varDecl)* ( stmt )* '}' #MainMethod
     ;
 returnStmt : 'return' returnExpr=expr;
 

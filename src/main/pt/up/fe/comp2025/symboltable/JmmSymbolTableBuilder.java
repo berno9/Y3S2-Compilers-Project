@@ -127,9 +127,14 @@ public class JmmSymbolTableBuilder {
 
         for (var method : classDecl.getChildren(METHOD_DECL)) {
             var name = method.get("funcName");
-            var params = method.getChildren(PARAM).stream()
-                    .map(param -> new Symbol(checkType(param.getChild(0), true), param.get("paramName")))
-                    .toList();
+            List<Symbol> params;
+            if (name.equals("main")) {
+                params = List.of(new Symbol(new Type("String", true), method.get("paramName")));
+            } else {
+                params = method.getChildren(PARAM).stream()
+                        .map(param -> new Symbol(checkType(param.getChild(0), true), param.get("paramName")))
+                        .toList();
+            }
 
             map.put(name, params);
         }

@@ -5,6 +5,7 @@ import pt.up.fe.comp.jmm.analysis.table.Type;
 import pt.up.fe.comp.jmm.ast.AJmmVisitor;
 import pt.up.fe.comp.jmm.ast.JmmNode;
 import pt.up.fe.comp2025.ast.TypeUtils;
+import pt.up.fe.specs.util.utilities.StringLines;
 
 import java.util.List;
 import java.util.Objects;
@@ -67,25 +68,40 @@ public class OllirGeneratorVisitor extends AJmmVisitor<Void, String> {
         var rhs = exprVisitor.visit(node.getChild(0));
 
         StringBuilder code = new StringBuilder();
-        code.append(rhs.getComputation());
 
         var left = node.get("variable");
         Type thisType = types.getVarType(left);
         String typeString = ollirTypes.toOllirType(thisType);
+
+        boolean noTmpNeeded = StringLines.getLines(rhs.getComputation()).size() == 1 &&
+                !types.isField(left); // can't be field
+        String new_computation;
+        if (noTmpNeeded) {
+            new_computation = rhs.getComputation().replaceFirst("^[^\\.]+", left);
+            new_computation += NL;
+        } else {
+            new_computation = rhs.getComputation();
+        }
+
+        code.append(new_computation);
+
         var varCode = left + typeString;
 
-        if (types.isField(left)) {
-            code.append("putfield(this, ").append(varCode).append(", ").append(rhs.getCode()).append(").V").append(END_STMT);
+        if (types.isField(left)) { // in this case tmp is needed so rhs code works properly
+            code.append("putfield(this, ").append(varCode).append(", ").append(rhs.getCode()).append(").V")
+                    .append(END_STMT).append(NL);
             return code.toString();
         }
 
-        code.append(varCode);
-        code.append(SPACE);
-        code.append(ASSIGN);
-        code.append(typeString);
-        code.append(SPACE);
-        code.append(rhs.getCode());
-        code.append(END_STMT);
+        if (!noTmpNeeded) {
+            code.append(varCode);
+            code.append(SPACE);
+            code.append(ASSIGN);
+            code.append(typeString);
+            code.append(SPACE);
+            code.append(rhs.getCode());
+            code.append(END_STMT);
+        }
 
         return code.toString();
     }

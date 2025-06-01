@@ -104,8 +104,7 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         Type resType = types.getExprType(node);
         String resOllirType = ollirTypes.toOllirType(resType);
 
-        // && case
-        if (Objects.equals(op, "&&")) {
+        if (Objects.equals(op, "&&")) { // && case
             String then = ollirTypes.nextTemp("then");
             computation.append("if (").append(lhs.getCode()).append(") goto ")
                     .append(then).append(END_STMT);
@@ -218,10 +217,10 @@ public class OllirExprGeneratorVisitor extends AJmmVisitor<Void, OllirExprResult
         }
         computation_this.append(comp_temp);
         // build return type
-        if (types.methodInClass(methodName)) {
-            computation_this.append(ollirTypes.toOllirType(table.getReturnType(methodName)));
-        } else if (Objects.equals(parent.getKind(), "AssignStmt")) {
+        if (Objects.equals(parent.getKind(), "AssignStmt")) { // so imported type gets enforced first
             computation_this.append(ollirTypes.toOllirType(types.getVarType(parent.get("variable"))));
+        } else if (types.methodInClass(methodName)) {
+            computation_this.append(ollirTypes.toOllirType(table.getReturnType(methodName)));
         } else {
             computation_this.append(ollirTypes.toOllirType(new Type("import", false)));
         }

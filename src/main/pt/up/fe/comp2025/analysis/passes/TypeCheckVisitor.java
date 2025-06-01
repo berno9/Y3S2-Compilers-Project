@@ -113,7 +113,8 @@ public class TypeCheckVisitor extends AnalysisVisitor {
 
         // check whether it is of int array type or varArgs
         if (!(Objects.equals(arrayType.getName(), "int") && arrayType.isArray()) &&
-                !Objects.equals(arrayType.getName(), "varArgs")) {
+                !Objects.equals(arrayType.getName(), "varArgs") &&
+                !Objects.equals(arrayType.getName(), "String")) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     exprNode,
@@ -131,30 +132,29 @@ public class TypeCheckVisitor extends AnalysisVisitor {
     }
 
     private Void checkMethodCall(JmmNode callNode, SymbolTable symbolTable) {
-        //  Verifica se o objeto (receiver) é da própria classe ou está importado
+        // check whether object is itself or is imported
         JmmNode variable = callNode.getChild(0);
         while (!Objects.equals(variable.getKind(), "VarRefExpr") && !variable.getChildren().isEmpty()) {
             variable = variable.getChild(0);
         }
         Type variableType = typeUtils.getExprType(variable);
-        if (!Objects.equals(variableType.getName(), symbolTable.getClassName())
-                && !typeUtils.inImports(variableType.getName())
-                && !typeUtils.inImports(variable.get("name"))) {
+        if (!Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
+                !typeUtils.inImports(variableType.getName()) &&
+                !typeUtils.inImports(variable.get("name"))) { // variable either is an import or of import type
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
                     "Tried to call a method on a non-declared object: " + variable
             ));
         }
-
+        // method must be of class or imported
         String method = callNode.get("method");
         boolean methodInClass = typeUtils.methodInClass(method);
-        boolean extendsImport = Objects.equals(variableType.getName(), symbolTable.getClassName())
-                && symbolTable.getSuper() != null
-                && typeUtils.inImports(symbolTable.getSuper());
+        boolean extendsImport = Objects.equals(variableType.getName(), symbolTable.getClassName()) &&
+                symbolTable.getSuper() != null && typeUtils.inImports(symbolTable.getSuper());
         boolean otherImportCase = typeUtils.inImports(variable.get("name"));
-        if ((typeUtils.inImports(variableType.getName()) || extendsImport || otherImportCase)
-                && !methodInClass) {
+        // method works if variable is imported
+        if ((typeUtils.inImports(variableType.getName()) || extendsImport || otherImportCase) && !methodInClass) {
             return null;
         }
         boolean methodImported = typeUtils.inImports(symbolTable.getSuper());
@@ -165,27 +165,25 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                     "Tried to call a method that does not exist: " + method
             ));
         }
+        // Method arguments must be of the correct type and correct length (according to varArgs)
         List<JmmNode> arguments = callNode.getChildren(EXPR).subList(1, callNode.getChildren(EXPR).size());
-        List<Symbol> params = typeUtils.methodInClass(method)
-                ? symbolTable.getParameters(method)
+        List<Symbol> params = typeUtils.methodInClass(method) ? symbolTable.getParameters(method)
                 : new ArrayList<>();
-
-        if (arguments.isEmpty() && !params.isEmpty()
-                || params.isEmpty() && !arguments.isEmpty()) {
+        if (arguments.isEmpty() && !params.isEmpty() || params.isEmpty() && !arguments.isEmpty()) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
                     callNode,
                     "Different number of arguments: " + arguments.size()
             ));
             return null;
-        } else if (arguments.isEmpty()) {
-            // nem argumentos nem parâmetros → OK
+        }
+        else if (arguments.isEmpty()) { // neither has arguments
             return null;
         }
-        boolean cond1 = Objects.equals(params.get(params.size() - 1).getType().getName(), "varArgs")
-                && arguments.size() < params.size() - 1;
-        boolean cond2 = !Objects.equals(params.get(params.size() - 1).getType().getName(), "varArgs")
-                && arguments.size() != params.size();
+        boolean cond1 = Objects.equals(params.getLast().getType().getName(), "varArgs") &&
+                arguments.size() < params.size() - 1;
+        boolean cond2 = !Objects.equals(params.getLast().getType().getName(), "varArgs") &&
+                arguments.size() != params.size();
         if (cond1 || cond2) {
             addReport(ReportUtils.buildErrorReport(
                     Stage.SEMANTIC,
@@ -193,40 +191,19 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                     "Not enough arguments for method: " + method
             ));
         }
+        // check whether varArgs is correct
         int j = 0;
-        for (JmmNode argument : arguments) {
-            Type actualType = typeUtils.getExprType(argument); // ex: ("String", true) se for args[]
-            Type formalType = params.get(j).getType();
-            boolean isArgsVar = false;
-            if (argument.getKind().equals("VarRefExpr")) {
-                String varName = argument.get("name");
-                if (varName.equals("args")) {
-                    isArgsVar = true;
-                }
-            }
-            if (isArgsVar
-                    && Objects.equals(actualType.getName(), "String")
-                    && actualType.isArray()
-                    && Objects.equals(formalType.getName(), "String")
-                    && !formalType.isArray()) {
-                // Aceita args (String[]) para String sem reportar erro
-                j++;
-                continue;
-            }
-
-            boolean condTrue1 = areDifferentTypes(actualType, formalType)
-                    && Objects.equals(formalType.getName(), "varArgs")
-                    && j == params.size() - 1
-                    && Objects.equals(actualType.getName(), "int");
-            boolean condTrue2 = !areDifferentTypes(actualType, formalType);
-
+        for (JmmNode argument : arguments) { // arguments can be variables, integers, ...
+            var varType = typeUtils.getExprType(argument);
+            boolean condTrue1 = areDifferentTypes(varType, params.get(j).getType()) &&
+                    params.get(j).getType().getName().equals("varArgs") && j == params.size() - 1 &&
+                    varType.getName().equals("int");
+            boolean condTrue2 = !areDifferentTypes(varType, params.get(j).getType());
             if (condTrue1) {
                 continue;
             } else if (condTrue2) {
-                // Tipo bate exatamente, passa ao próximo parâmetro
                 j++;
             } else {
-                // Tipo incompatível
                 addReport(ReportUtils.buildErrorReport(
                         Stage.SEMANTIC,
                         callNode,
@@ -235,10 +212,8 @@ public class TypeCheckVisitor extends AnalysisVisitor {
                 break;
             }
         }
-
         return null;
     }
-
 
     private Void checkNewArrayExpr(JmmNode newExprNode, SymbolTable symbolTable) {
         Type sizeExprType = typeUtils.getExprType(newExprNode.getChild(0));
