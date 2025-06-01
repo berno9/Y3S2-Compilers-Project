@@ -461,7 +461,7 @@ public class JasminGenerator {
         var caller = invokeSpecialInstruction.getCaller();
         String callerType = types.toJasminType(caller.getType());
         code.append(apply(invokeSpecialInstruction.getCaller()));
-        code.append(NL).append("invokenonvirtual ").append(callerType)
+        code.append(NL).append("invokespecial ").append(callerType)
                 .append("/").append(((LiteralElement) operands.getLast()).getLiteral())
                 .append("()V").append(NL);
         //limits.decrement();
